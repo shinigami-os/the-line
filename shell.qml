@@ -112,6 +112,9 @@ ShellRoot {
             // "keyboard,Layout name", once per keyboard: the line says the new one when there is a choice of them
             if (event.name === "activelayout" && Config.kbLayout.includes(",")) {
                 const layout = event.data.slice(event.data.indexOf(",") + 1);
+                // a virtual keyboard (typing tools, remote control) brings a keymap of its own, without a name
+                if (layout === "error")
+                    return;
                 if (layout !== root.keyboardLayout && root.keyboardLayout !== "")
                     LineState.alert("Keyboard", layout, Theme.accent, 1);
                 root.keyboardLayout = layout;
