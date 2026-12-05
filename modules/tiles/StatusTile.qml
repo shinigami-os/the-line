@@ -15,6 +15,7 @@ Tile {
     required property string screenName
 
     readonly property var battery: UPower.displayDevice
+    readonly property bool hasBattery: battery?.isLaptopBattery ?? false
     readonly property int batteryPct: Math.round((battery?.percentage ?? 0) * 100)
     readonly property bool charging: battery?.state === UPowerDeviceState.Charging
     readonly property int volumePct: Math.round((Audio.muted ? 0 : Audio.volume) * 100)
@@ -41,7 +42,7 @@ Tile {
     anchorSide: "right"
     // Rest width from the compact readings, so it doesn't follow the expansion while closing.
     restW: 12 + 36 + 10 + cpuR.compactWidth + 10 + swapR.compactWidth + 10 + ramR.compactWidth + (tempR.available ? 10 + tempR.compactWidth : 0)
-        + 12 + 1 + 12 + netR.compactWidth + 10 + volR.compactWidth + 10 + batR.compactWidth + 12
+        + 12 + 1 + 12 + netR.compactWidth + 10 + volR.compactWidth + (hasBattery ? 10 + batR.compactWidth : 0) + 12
     openW: kind === "tp" ? 460 : 400
     openH: Theme.tileHeight + (kind === "tp" ? 12 + performance.implicitHeight + 12 : 370)
     mode: kind !== "" ? "open" : "rest"
@@ -222,6 +223,7 @@ Tile {
                 }
                 Reading {
                     id: batR
+                    visible: tile.hasBattery
                     anchors.verticalCenter: parent.verticalCenter
                     label: "BAT"
                     value: tile.batteryPct + "%"
@@ -474,6 +476,7 @@ Tile {
 
                 Text {
                     x: 4
+                    visible: tile.hasBattery
                     text: "battery " + tile.batteryPct + "%" + (tile.timeLeft() !== "" ? " · " + tile.timeLeft() + (tile.charging ? " to full" : " left") : (tile.charging ? " · charging" : ""))
                     font.family: Theme.fontMono
                     font.pixelSize: 11
