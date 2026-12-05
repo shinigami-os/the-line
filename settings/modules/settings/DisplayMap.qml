@@ -16,8 +16,9 @@ Item {
 
     signal picked
 
-    readonly property var on: Displays.screens.filter(s => !s.disabled)
-    readonly property var off: Displays.screens.filter(s => s.disabled)
+    readonly property var on: Displays.screens.filter(s => Displays.placed(s))
+    // screens without a place of their own wait under the map: turned off, or mirroring another one
+    readonly property var off: Displays.screens.filter(s => !Displays.placed(s))
     readonly property var rects: on.map(s => Object.assign({ name: s.name }, Displays.rect(s)))
     readonly property real minX: rects.length ? Math.min(...rects.map(r => r.x)) : 0
     readonly property real minY: rects.length ? Math.min(...rects.map(r => r.y)) : 0
@@ -39,7 +40,7 @@ Item {
         const all = Displays.screens;
         if (all.length === 0)
             return false;
-        if (shift && Displays.current && !Displays.current.disabled) {
+        if (shift && Displays.current && Displays.placed(Displays.current)) {
             const dir = k === Qt.Key_Left ? "left" : k === Qt.Key_Right ? "right" : k === Qt.Key_Up ? "up" : k === Qt.Key_Down ? "down" : "";
             if (dir !== "") {
                 Displays.moveTo(Displays.selected, Displays.current.x, Displays.current.y, dir);
@@ -178,7 +179,7 @@ Item {
         }
     }
 
-    // Screens turned off.
+    // Screens turned off, or mirroring another.
     Row {
         visible: map.off.length > 0
         y: map.mapH + 12
@@ -191,7 +192,7 @@ Item {
                 required property var modelData
                 readonly property bool chosen: modelData.name === Displays.selected
 
-                text: modelData.name + "  off"
+                text: modelData.name + (modelData.disabled ? "  off" : "  mirrors " + modelData.mirror)
                 font.family: Theme.fontMono
                 font.pixelSize: 11
                 color: chosen ? Theme.accent : Theme.muted

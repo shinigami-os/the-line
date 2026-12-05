@@ -649,8 +649,9 @@ Item {
                 Connections {
                     target: view.currentRow
 
+                    // later: the cursor's height and the row's own are updated in the same turn
                     function onCursorYChanged() {
-                        flick.follow();
+                        Qt.callLater(flick.follow);
                     }
                 }
 

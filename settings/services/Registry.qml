@@ -28,7 +28,7 @@ Singleton {
         wifiNetworks: "WifiNetworks.qml", btDevices: "BtDevices.qml", audioDevices: "AudioDevices.qml", audioStreams: "AudioStreams.qml",
         text: "TextSetting.qml", timezone: "ZonePicker.qml", datetime: "DateTimeSetting.qml", faces: "FaceModels.qml",
         chargeLimit: "ChargeLimit.qml", appKeys: "AppKeys.qml", lineKeys: "LineKeys.qml", displayMap: "DisplayMap.qml",
-        displayModes: "DisplayModes.qml", kbLayout: "LayoutPicker.qml", aboutCard: "AboutCard.qml",
+        displayModes: "DisplayModes.qml", mirror: "MirrorChoice.qml", kbLayout: "LayoutPicker.qml", aboutCard: "AboutCard.qml",
         disks: "DiskList.qml", homeUsage: "HomeUsage.qml", defaultApp: "DefaultApp.qml", mutedApps: "MutedApps.qml",
         iconTheme: "IconThemePicker.qml", audioTest: "AudioTest.qml"
     })
@@ -105,7 +105,9 @@ Singleton {
         { section: "displays", group: "Your screens", key: "displayMap", kind: "displayMap", label: "Arrangement",
           sub: "← → pick a screen · Shift+arrows move it · or drag it", keywords: "position arrange layout left right above monitor" },
         { section: "displays", group: "The picked screen", source: "displays", key: "mode", kind: "displayModes", label: "Resolution and refresh rate",
-          sub: "Enter switches to it · you then have 15 s to keep it", keywords: "resolution refresh rate hz mode pixels" },
+          sub: "Enter opens the list · ← → refresh rate · Apply to switch", keywords: "resolution refresh rate hz mode pixels" },
+        { section: "displays", group: "The picked screen", source: "displays", key: "mirror", kind: "mirror", label: "Mirror",
+          sub: "The same picture as another screen · Apply to switch", keywords: "mirror duplicate clone projector presentation same picture" },
         { section: "displays", group: "The picked screen", source: "displays", key: "scale", kind: "choice", label: "Scale",
           sub: "Bigger text and windows on a sharp screen", keywords: "scale zoom size hidpi dpi",
           choices: [{ value: 1, label: "100%" }, { value: 1.25, label: "125%" }, { value: 1.5, label: "150%" }, { value: 1.75, label: "175%" }, { value: 2, label: "200%" }] },

@@ -13,7 +13,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property var screens: []          // the plan: [{ name, desc, w, h, hz, x, y, scale, transform, disabled, modes: [{ w, h, hz }] }]
+    property var screens: []          // the plan: [{ name, desc, w, h, hz, x, y, scale, transform, disabled, mirror, modes: [{ w, h, hz }] }]
     property var live: []             // what Hyprland has
     property string main: Config.primaryScreen   // the main screen, as planned
     property string mainBefore: ""     // the main screen before the change waiting to be kept
@@ -30,7 +30,7 @@ Singleton {
     readonly property bool dirty: main !== Config.primaryScreen || JSON.stringify(screens.map(shape)) !== JSON.stringify(live.map(shape))
 
     function shape(s) {
-        return [s.name, s.w, s.h, Number(s.hz).toFixed(2), s.x, s.y, Number(s.scale).toFixed(4), s.transform, s.disabled];
+        return [s.name, s.w, s.h, Number(s.hz).toFixed(2), s.x, s.y, Number(s.scale).toFixed(4), s.transform, s.disabled, s.mirror];
     }
 
     // Rows of the section (source "displays") read these.
@@ -41,6 +41,11 @@ Singleton {
 
 
     // ------------------------------------------------------------------ geometry
+
+    // A screen with a place of its own on the desktop: on, and not showing another one's picture.
+    function placed(s) {
+        return !s.disabled && !s.mirror;
+    }
 
     function logical(s) {
         const turned = s.transform % 2 === 1;
@@ -60,7 +65,7 @@ Singleton {
     function spots(plan, s) {
         const me = rect(s);
         const out = [];
-        for (const o of plan.filter(o => o.name !== s.name && !o.disabled)) {
+        for (const o of plan.filter(o => o.name !== s.name && placed(o))) {
             const r = rect(o);
             const ys = [r.y, r.y + Math.round((r.h - me.h) / 2), r.y + r.h - me.h];
             const xs = [r.x, r.x + Math.round((r.w - me.w) / 2), r.x + r.w - me.w];
@@ -73,22 +78,22 @@ Singleton {
                 out.push({ x: x, y: r.y + r.h });
             }
         }
-        return out.filter(p => !plan.some(o => o.name !== s.name && !o.disabled && overlaps({ x: p.x, y: p.y, w: me.w, h: me.h }, rect(o))));
+        return out.filter(p => !plan.some(o => o.name !== s.name && placed(o) && overlaps({ x: p.x, y: p.y, w: me.w, h: me.h }, rect(o))));
     }
 
     // The top-left screen at 0,0.
     function normalize(plan) {
-        const on = plan.filter(s => !s.disabled);
+        const on = plan.filter(placed);
         if (on.length === 0)
             return plan;
         const minX = Math.min(...on.map(s => s.x));
         const minY = Math.min(...on.map(s => s.y));
-        return plan.map(s => s.disabled ? s : Object.assign({}, s, { x: s.x - minX, y: s.y - minY }));
+        return plan.map(s => !placed(s) ? s : Object.assign({}, s, { x: s.x - minX, y: s.y - minY }));
     }
 
     // After a size change: screens pushed out of each other's way (to the right, then down), gaps closed.
     function settle(plan) {
-        const on = plan.filter(s => !s.disabled).sort((a, b) => a.x - b.x || a.y - b.y);
+        const on = plan.filter(placed).sort((a, b) => a.x - b.x || a.y - b.y);
         for (let i = 0; i < on.length; i++) {
             for (let j = 0; j < i; j++) {
                 const a = rect(on[j]);
@@ -130,7 +135,7 @@ Singleton {
         // in a row: trade places with the neighbour that way
         if (dir === "left" || dir === "right") {
             const me = rect(s);
-            const side = screens.filter(o => o.name !== s.name && !o.disabled).map(o => ({ o: o, r: rect(o) }))
+            const side = screens.filter(o => o.name !== s.name && placed(o)).map(o => ({ o: o, r: rect(o) }))
                 .filter(n => n.r.y < me.y + me.h && me.y < n.r.y + n.r.h)
                 .filter(n => dir === "left" ? n.r.x + n.r.w === me.x : n.r.x === me.x + me.w);
             if (side.length > 0) {
@@ -174,6 +179,8 @@ Singleton {
             return s.w + "x" + s.h + "@" + Number(s.hz).toFixed(2);
         if (what === "scale")
             return s.scale;
+        if (what === "mirror")
+            return s.mirror;
         return s.transform;
     }
 
@@ -199,18 +206,41 @@ Singleton {
             return;
         if (key === "scale" || key === "transform")
             setOption(key, v);
+        else if (key === "mirror")
+            mirror(s, v);
         else if (key === "primary" && v)
             main = s.name;
         else if (key === "enabled") {
-            if (!v && screens.filter(o => !o.disabled).length <= 1) {
+            if (!v && placed(s) && screens.filter(placed).length <= 1) {
                 error = "The last screen on stays on";
                 return;
             }
             // back on: its first mode if Hyprland lost it, to the right of the others
-            const right = Math.max(0, ...screens.filter(o => !o.disabled).map(o => rect(o).x + rect(o).w));
             const mode = s.w > 0 ? {} : { w: s.modes[0]?.w ?? 1920, h: s.modes[0]?.h ?? 1080, hz: s.modes[0]?.hz ?? "60.00" };
-            stage(settle(changed(s.name, Object.assign({ disabled: !v }, v ? Object.assign({ x: right, y: 0, scale: s.scale || 1 }, mode) : {}))));
+            const plan = changed(s.name, Object.assign({ disabled: !v, mirror: "" }, v ? Object.assign({ x: rightEdge(), y: 0, scale: s.scale || 1 }, mode) : {}));
+            // a screen showing the one turned off gets its own place back
+            stage(settle(v ? plan : plan.map(o => o.mirror === s.name ? Object.assign({}, o, { mirror: "", x: rightEdge(), y: 0 }) : o)));
         }
+    }
+
+    function rightEdge() {
+        return Math.max(0, ...screens.filter(placed).map(o => rect(o).x + rect(o).w));
+    }
+
+    // `s` shows the picture of the screen `of` ("" = its own again). A mirrored screen can't be mirrored in turn.
+    function mirror(s, of) {
+        if (of === "") {
+            if (s.mirror)
+                stage(settle(changed(s.name, { mirror: "", x: rightEdge(), y: 0 })));
+            return;
+        }
+        const target = screens.find(o => o.name === of);
+        if (!target || !placed(target) || of === s.name)
+            return;
+        if (main === s.name)
+            main = of;
+        const plan = changed(s.name, { mirror: of, disabled: false });
+        stage(settle(plan.map(o => o.mirror === s.name ? Object.assign({}, o, { mirror: of }) : o)));
     }
 
     // ------------------------------------------------------------------ writing, keeping, going back
@@ -219,7 +249,8 @@ Singleton {
         if (s.disabled)
             return "hl.monitor({ output = \"" + s.name + "\", disabled = true })";
         return "hl.monitor({ output = \"" + s.name + "\", mode = \"" + s.w + "x" + s.h + "@" + Number(s.hz).toFixed(2) + "\", position = \""
-            + s.x + "x" + s.y + "\", scale = " + Number(s.scale.toFixed(6)) + (s.transform ? ", transform = " + s.transform : "") + " })";
+            + (s.mirror ? "auto" : s.x + "x" + s.y) + "\", scale = " + Number(s.scale.toFixed(6)) + (s.transform ? ", transform = " + s.transform : "")
+            + (s.mirror ? ", mirror = \"" + s.mirror + "\"" : "") + " })";
     }
 
     function compose(plan) {
@@ -258,7 +289,7 @@ Singleton {
             error = "The last screen on stays on";
             return;
         }
-        const on = plan.filter(s => !s.disabled).map(rect);
+        const on = plan.filter(placed).map(rect);
         if (on.some((a, i) => on.some((b, j) => j > i && overlaps(a, b)))) {
             error = "Those screens would overlap";
             return;
@@ -375,10 +406,12 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const list = JSON.parse(text).map(m => ({
+                    const raw = JSON.parse(text);
+                    const list = raw.map(m => ({
                         name: m.name, desc: (m.make + " " + m.model).trim() || m.description,
                         w: m.width, h: m.height, hz: Number(m.refreshRate).toFixed(2), x: m.x, y: m.y, scale: m.scale,
                         transform: m.transform, disabled: m.disabled,
+                        mirror: raw.find(o => String(o.id) === m.mirrorOf)?.name ?? "",
                         // sharpest first, then fastest; each mode once
                         modes: (m.availableModes ?? []).map(t => t.match(/^(\d+)x(\d+)@([\d.]+)Hz$/)).filter(x => x)
                             .map(x => ({ w: Number(x[1]), h: Number(x[2]), hz: Number(x[3]).toFixed(2) }))
