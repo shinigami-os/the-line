@@ -277,6 +277,8 @@ bind("XF86PowerOff", hl.dsp.global("the-line:powerButton"), { locked = true, des
 
 -- Session
 bind("SUPER+L", hl.dsp.global("the-line:lock"), { desc = "Session: Lock" })
+-- locked: the password may need the other layout
+bind("SUPER+Space", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), { locked = true, desc = "Session: Next keyboard layout" })
 
 -- Volume and brightness: the line itself shows the level, no popup.
 bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, desc = "Volume and brightness: Mute" })

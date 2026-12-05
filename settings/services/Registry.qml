@@ -121,8 +121,8 @@ Singleton {
           sub: "Apps see this size, the screen shows it scaled down (kagemusha)", keywords: "kagemusha decoy fake virtual resolution 2k 4k 5k evdi mirror",
           choices: [{ value: "off", label: "off" }, { value: "2560x1440@60", label: "2560 × 1440" }, { value: "3840x2160@60", label: "3840 × 2160" }, { value: "5120x2880@60", label: "5120 × 2880" }] },
 
-        { section: "input", group: "Keyboard", key: "kbLayout", kind: "kbLayout", label: "Layout",
-          sub: "Enter, then type a language", keywords: "keyboard layout azerty qwerty language bepo dvorak xkb" },
+        { section: "input", group: "Keyboard", key: "kbLayout", kind: "kbLayout", label: "Layouts",
+          sub: "One or more · SUPER+Space switches", keywords: "keyboard layout azerty qwerty language bepo dvorak xkb switch toggle" },
         { section: "input", group: "Keyboard", key: "kbOptions", kind: "choice", label: "Caps Lock key",
           sub: "What the key does", keywords: "caps lock escape ctrl capslock",
           choices: [{ value: "", label: "Caps Lock" }, { value: "caps:escape", label: "Esc" }, { value: "ctrl:nocaps", label: "Ctrl" }, { value: "caps:none", label: "nothing" }] },
