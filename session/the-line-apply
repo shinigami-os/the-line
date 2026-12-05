@@ -1,6 +1,6 @@
 #!/bin/sh
 # Turns settings from ~/.config/the-line/config.json into the files other programs read. Run by the shell when a
-# setting changes, and at login (idle, readme):
+# setting changes, and at login (idle, theme, readme):
 #   idle        ~/.config/the-line/hypridle.conf, then (re)starts hypridle with it
 #   workspaces  ~/.config/the-line/hypr/workspaces.lua (apps that open on their workspace), then reloads Hyprland
 #   keys        ~/.config/the-line/hypr/keys.lua (The Line's keys moved or turned off), then reloads Hyprland

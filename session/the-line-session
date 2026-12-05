@@ -72,5 +72,7 @@ exec dbus-run-session -- sh -c '
         runsvdir "$HOME/.local/service" >/dev/null 2>&1 &
         trap "kill -HUP $! 2>/dev/null" EXIT TERM HUP
     fi
+    # before the shell starts: it reads the icon theme once, and a first login has none set up yet
+    "$THE_LINE_DIR/session/the-line-apply" theme
     start-hyprland -- --config "$THE_LINE_DIR/session/hyprland.lua"
 '
