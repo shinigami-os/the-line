@@ -3,7 +3,7 @@ import TheLine.Ui
 import QtQuick.Effects
 import qs.services
 
-// Behind the lock: the screen's wallpaper (a video's still frame), blurred and dimmed. The unlock curtain draws the
+// Behind the lock: the screen's wallpaper (a video's still frame), softened and dimmed. The unlock curtain draws the
 // same one, so the handover from the lock to the desktop doesn't show a seam.
 Item {
     id: backdrop
@@ -35,14 +35,14 @@ Item {
         source: picture
         visible: picture.status === Image.Ready
         blurEnabled: true
-        blurMax: 64
+        blurMax: 28
         blur: 1
-        saturation: -0.2
+        saturation: -0.1
     }
 
     Rectangle {
         anchors.fill: parent
         color: "black"
-        opacity: 0.74
+        opacity: 0.45
     }
 }
