@@ -14,12 +14,13 @@ CenterDialog {
     readonly property int columns: 5
     readonly property real cellW: 128
     readonly property real cellH: 92
+    readonly property int maxRows: Math.max(1, Math.floor((height * 0.75 - 140) / cellH))
     property int selected: 0
     readonly property var shown: visible ? Apps.search(search.text, 1000, true) : []
 
     open: UiState.appsScreen === screenName
     boxWidth: 40 + columns * cellW
-    boxHeight: Math.min(18 + 30 + 50 + Math.max(grid.contentHeight, cellH) + 12 + 30, Math.round(height * 0.75))
+    boxHeight: 18 + 30 + 50 + Math.max(1, Math.min(maxRows, Math.ceil(shown.length / columns))) * cellH + 12 + 30
     onOutsideClicked: UiState.appsScreen = ""
 
     onOpenChanged: {
@@ -100,6 +101,7 @@ CenterDialog {
                 model: dialog.shown
                 currentIndex: dialog.selected
                 boundsBehavior: Flickable.StopAtBounds
+                snapMode: GridView.SnapToRow
                 highlightMoveDuration: 0
                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
 
