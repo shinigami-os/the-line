@@ -1,5 +1,7 @@
 #!/bin/sh
-# Puts The Line's login screen first in /etc/greetd/start-greeter.sh, and starts cage on the last user's keyboard layout.
+# Puts The Line's login screen first in /etc/greetd/start-greeter.sh (Kira), and starts cage on the last user's
+# keyboard layout. A system without that script (greetd from its own package, as on Arch) gets one written for it, and
+# /etc/greetd/config.toml pointed at it.
 #   sudo /usr/share/the-line/greeter/install-greetd [start-greeter.sh]
 # qylock and then the eww greeter stay behind it as fallbacks (each runs only if the one before died without starting a
 # session). The old file is kept once as <file>.before-the-line. Safe to run again.
@@ -7,7 +9,27 @@ set -e
 f="${1:-/etc/greetd/start-greeter.sh}"
 # the path it was run by (/usr/share/the-line/...), not where a symlink leads: that is what start-greeter.sh keeps
 dir="$(cd "$(dirname "$0")" && pwd)"
-[ -f "$f" ] || { echo "no $f: is greetd set up with Kira's start-greeter.sh?" >&2; exit 1; }
+if [ ! -f "$f" ]; then
+    conf=/etc/greetd/config.toml
+    [ -f "$conf" ] || { echo "no $conf: install greetd and cage first" >&2; exit 1; }
+    command -v cage >/dev/null 2>&1 || { echo "cage is missing: the login screen runs in it" >&2; exit 1; }
+    cat > "$f" <<SCRIPT
+#!/bin/sh
+# The Line's login screen, in cage on the last user's keyboard layout (written by $dir/install-greetd)
+eval "\$($dir/greeter-env 2>/dev/null)"
+exec cage -d -m last -s -- $dir/launch.sh
+SCRIPT
+    chmod 755 "$f"
+    [ -e "$conf.before-the-line" ] || cp -p "$conf" "$conf.before-the-line"
+    # the default session's command is the only line that changes
+    awk -v script="$f" '
+    /^\[/ { section = $0 }
+    section == "[default_session]" && /^[[:space:]]*command[[:space:]]*=/ { print "command = \"" script "\""; next }
+    { print }' "$conf.before-the-line" > "$conf"
+    echo "done: $conf starts $f (the old one: $conf.before-the-line)"
+    echo "greetd's user must be able to read the last user's ~/.config/the-line for their layout and accent."
+    exit 0
+fi
 [ -e "$f.before-the-line" ] || cp -p "$f" "$f.before-the-line"
 changed=
 

@@ -7,8 +7,10 @@ export QT_QPA_PLATFORM=wayland
 export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
 export QSG_RENDER_LOOP=basic
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/greetd}"
-export XDG_CACHE_HOME="${XDG_CACHE_HOME:-/run/greetd/cache}"
-export XDG_STATE_HOME="${XDG_STATE_HOME:-/run/greetd/state}"
+# Kira gives the greeter /run/greetd; elsewhere logind gave its user a runtime directory
+[ -w /run/greetd ] && run=/run/greetd || run="$XDG_RUNTIME_DIR"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$run/cache}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$run/state}"
 export XCURSOR_THEME=TheLine
 mkdir -p "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 

@@ -42,18 +42,23 @@ local function load_user(name)
     end
 end
 
--- Keyboard layout from the console keymap, like the rest of Kira.
+-- Keyboard layout from the console's: XKBLAYOUT where the distribution writes it (systemd), else the keymap (Kira).
 local layout = "us"
 local vconsole = io.open("/etc/vconsole.conf", "r")
 if vconsole then
+    local keys = {}
     for line in vconsole:lines() do
-        local match = line:match("^%s*[Kk][Ee][Yy][Mm][Aa][Pp]%s*=%s*(.-)%s*$")
-        if match then
-            layout = match:gsub("^['\"]", ""):gsub("['\"]$", ""):lower()
-            break
+        local key, value = line:match("^%s*([%u_]+)%s*=%s*(.-)%s*$")
+        if key then
+            keys[key] = value:gsub("^['\"]", ""):gsub("['\"]$", ""):lower()
         end
     end
     vconsole:close()
+    -- a console keymap is often named after its layout, with a variant: fr-latin9, de-nodeadkeys
+    local found = keys.XKBLAYOUT or (keys.KEYMAP and keys.KEYMAP:match("^[^%-]+"))
+    if found and found ~= "" then
+        layout = found
+    end
 end
 
 ------------- Environment -------------
@@ -205,7 +210,7 @@ hl.on("monitor.removed", the_line_spread_workspaces)
 
 hl.on("hyprland.start", function()
     the_line_spread_workspaces()
-    hl.exec_cmd("dbus-update-activation-environment --all")
+    hl.exec_cmd("if [ -d /run/systemd/system ]; then dbus-update-activation-environment --systemd --all; systemctl --user start the-line-session.target; else dbus-update-activation-environment --all; fi")
     hl.exec_cmd("hyprctl setcursor TheLine 24")
     -- apps that draw their own title bar keep only close: tiling has no use for minimise and maximise
     hl.exec_cmd("gsettings set org.gnome.desktop.wm.preferences button-layout :close")

@@ -200,6 +200,9 @@ check_deps() {
         say "  ${dim}python3 has no Pillow: The Line's cursor theme can't be drawn (the default cursors stay)${plain}"
     fi
     say "  ${dim}Qt Multimedia (the ffmpeg backend) is needed for video wallpapers, adw-gtk3 and Kvantum for other apps' colours${plain}"
+    if have pacman; then
+        say "  ${dim}Arch and AxOS: pacman -S hyprland pipewire pipewire-pulse wireplumber networkmanager wl-clipboard cliphist hypridle foot python python-pillow grim slurp brightnessctl playerctl libqalculate cava qt6ct matugen mpv qt6-multimedia-ffmpeg ttf-ibm-plex greetd cage jq; Quickshell, Voxel and the Raleway font from the AUR or the AxOS repository${plain}"
+    fi
 }
 
 # ------------------------------------------------------------------------------------------------ what it puts where
@@ -267,6 +270,7 @@ install_files() {
     fi
     put 644 "$src/session/the-line.desktop" "$share/wayland-sessions/the-line.desktop"
     put 644 "$src/session/the-line-settings.desktop" "$share/applications/the-line-settings.desktop"
+    put 644 "$src/session/the-line-session.target" "$dest/usr/lib/systemd/user/the-line-session.target"
     put 644 "$src/session/org.kira.the-line.settings.policy" "$share/polkit-1/actions/org.kira.the-line.settings.policy"
 
     # the settings app's icon, in the size it has
@@ -302,7 +306,7 @@ uninstall() {
         say "  login screen: $greetd is back as it was"
     fi
     rm -rf "$tree" "$tree.new"
-    rm -f "$bin/the-line-session" "$share/wayland-sessions/the-line.desktop" "$share/applications/the-line-settings.desktop" \
+    rm -f "$bin/the-line-session" "$share/wayland-sessions/the-line.desktop" "$dest/usr/lib/systemd/user/the-line-session.target" "$share/applications/the-line-settings.desktop" \
         "$share/polkit-1/actions/org.kira.the-line.settings.policy"
     rm -f "$share"/icons/hicolor/*/apps/the-line-settings.png
     rm -rf "$share/icons/TheLine"

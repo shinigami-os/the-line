@@ -60,6 +60,18 @@ while [ ! -S /var/run/dbus/system_bus_socket ] && [ $i -lt 15 ]; do
     i=$((i + 1))
 done
 
+# With systemd the user's bus, audio and services are its own: Hyprland starts on that bus (portals and user units
+# see the session through the-line-session.target, started from hyprland.lua).
+if [ -d /run/systemd/system ] && systemctl --user show-environment >/dev/null 2>&1; then
+    export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+    systemctl --user reset-failed
+    systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service
+    "$THE_LINE_DIR/session/the-line-apply" theme
+    start-hyprland -- --config "$THE_LINE_DIR/session/hyprland.lua"
+    systemctl --user stop the-line-session.target
+    exit
+fi
+
 # Audio (unless something already runs it) and, where there is runit, the per-user service tree need the session bus,
 # so they start inside it.
 exec dbus-run-session -- sh -c '

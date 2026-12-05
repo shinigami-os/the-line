@@ -55,7 +55,7 @@ sudo ./install.sh           # installs under /usr; log out and pick "The Line" i
 | `sudo ./install.sh` | install or update (a new tree is swapped in; your settings are never touched) |
 | `sudo ./install.sh --dev` | link `/usr/share/the-line` (and The Line UI, from the checkout next to it) to the checkouts: what you edit is live (the shell reloads by itself) |
 | `sudo ./install.sh --ui=DIR` | install The Line UI from a checkout in another place than `../the-line-ui` (also `THE_LINE_UI=DIR`); run it again to update it |
-| `sudo ./install.sh --greeter` | also put The Line's own login screen first in greetd (Kira's `start-greeter.sh`) |
+| `sudo ./install.sh --greeter` | also put The Line's own login screen first in greetd (Kira's `start-greeter.sh`, or greetd's `config.toml` elsewhere) |
 | `sudo ./install.sh --uninstall` | remove it; `~/.config/the-line` stays, and so does The Line UI (other apps use it too) |
 | `DESTDIR=/tmp/pkg ./install.sh` | stage it for packaging (no root, no checks; The Line UI is its own package) |
 
@@ -68,8 +68,13 @@ graphical file manager (`kira-voxel` on Kira Linux). Qt Multimedia (ffmpeg backe
 Kvantum and adw-gtk3 so other apps wear The Line's colours. Fonts: Raleway and IBM Plex Mono (JetBrains Mono is the fallback).
 
 It runs on one screen or several (the ten workspaces are shared out between them, the main screen first). There is no
-GPU-specific code: integrated graphics is enough. It is built and tested on Kira Linux (runit); the session and the
-settings helper also handle systemd, but that is less travelled.
+GPU-specific code: integrated graphics is enough.
+
+**systemd distributions** (Arch, AxOS): the session runs on the user's own D-Bus session, starts PipeWire and
+WirePlumber through their user units and raises `graphical-session.target` (through `the-line-session.target`), so
+portals and your own user units see it. Lid and sleep keys go to systemd-logind, the keyboard layout comes from
+`/etc/vconsole.conf` (`XKBLAYOUT`). `./install.sh --check` prints the Arch package names. It is built and tested on
+Kira Linux (runit); the systemd side has not been run on a real systemd machine yet.
 
 The first login tells the story of the line in a few minutes (every screen black, then Kira explaining, with offers to
 change a setting on the spot). Type `welcome` in the launcher to hear it again.

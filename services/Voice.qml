@@ -109,10 +109,12 @@ Singleton {
         blockLoading: true
     }
 
-    // Installed packages, as flux counts them.
+    // Installed packages, as the system's package manager counts them (flux, pacman, dpkg or rpm).
     Process {
         id: counter
-        command: ["sh", "-c", "ls /var/lib/flux/installed 2>/dev/null | wc -l"]
+        command: ["sh", "-c", "if [ -d /var/lib/flux/installed ]; then ls /var/lib/flux/installed; "
+            + "elif command -v pacman >/dev/null; then pacman -Qq; elif command -v dpkg-query >/dev/null; then dpkg-query -f '.\\n' -W; "
+            + "else rpm -qa; fi 2>/dev/null | wc -l"]
         stdout: StdioCollector {
             onStreamFinished: root.packages = Number(text.trim()) || 0
         }

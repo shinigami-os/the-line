@@ -36,7 +36,7 @@ Singleton {
     property bool faceGreetd: false        // ... for the login screen
     property string fingerprint: "—"
 
-    // Closing the lid, the sleep key: "sleep" (lock and sleep), "lock", "nothing" (elogind, through the helper)
+    // Closing the lid, the sleep key: "sleep" (lock and sleep), "lock", "nothing" (logind, through the helper)
     property string lidAction: "sleep"
     property string sleepKey: "sleep"
 
@@ -116,7 +116,7 @@ Singleton {
             "command -v hyprsunset >/dev/null && echo sunset=installed || echo sunset=not installed",
             "echo fingerprint=$(fprintd-list \"$USER\" 2>&1 | head -n1)",
             "echo faces=$(cat /etc/howdy/models/$USER.dat 2>/dev/null | tr -d '\\n')",
-            "f=/etc/elogind/logind.conf.d/50-the-line.conf; echo lid=$(sed -n 's/^HandleLidSwitch=//p' $f 2>/dev/null); echo sleepkey=$(sed -n 's/^HandleSuspendKey=//p' $f 2>/dev/null)"
+            "d=/etc/elogind; [ -d /run/systemd/system ] && d=/etc/systemd; f=$d/logind.conf.d/50-the-line.conf; echo lid=$(sed -n 's/^HandleLidSwitch=//p' $f 2>/dev/null); echo sleepkey=$(sed -n 's/^HandleSuspendKey=//p' $f 2>/dev/null)"
         ].join("; ")]
         stdout: StdioCollector {
             onStreamFinished: {

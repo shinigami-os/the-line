@@ -24,7 +24,7 @@ Singleton {
         if (busy)
             return;
         if (!installed) {
-            Displays.error = "kagemusha is not installed: flux install kira-kagemusha";
+            Displays.error = "kagemusha is not installed (on Kira: flux install kira-kagemusha)";
             return;
         }
         busy = true;
