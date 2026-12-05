@@ -79,6 +79,7 @@ PanelWindow {
         id: video
 
         Item {
+            property bool framed: false
             readonly property bool loaded: player.mediaStatus === MediaPlayer.LoadedMedia || player.mediaStatus === MediaPlayer.BufferedMedia
                 || player.mediaStatus === MediaPlayer.BufferingMedia || player.mediaStatus === MediaPlayer.EndOfMedia
             readonly property bool ready: player.error !== MediaPlayer.NoError || (loaded && out.opacity === 1)
@@ -88,15 +89,20 @@ PanelWindow {
                 source: "file://" + win.path
                 loops: MediaPlayer.Infinite
                 videoOutput: out
-                onMediaStatusChanged: {
-                    if (mediaStatus !== MediaPlayer.LoadedMedia)
-                        return;
-                    if (win.paused)
-                        pause();    // a paused player still shows its first frame; a stopped one shows nothing
-                    else
-                        play();
-                }
+                onMediaStatusChanged: if (mediaStatus === MediaPlayer.LoadedMedia) play()
                 onErrorOccurred: (error, message) => console.warn("wallpaper:", message)
+            }
+
+            // paused from the start (on battery): play up to the first frame, or there is nothing to hold
+            Connections {
+                target: out.videoSink
+                enabled: !framed || win.paused
+
+                function onVideoFrameChanged() {
+                    framed = true;
+                    if (win.paused)
+                        player.pause();
+                }
             }
 
             Connections {
