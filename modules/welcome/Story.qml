@@ -59,133 +59,147 @@ Item {
 
     // ------------------------------------------------------------------ the words
 
-    Narration {
-        id: narration
-        x: (parent.width - width) / 2
-        y: Math.round(parent.height * 0.56)
-        width: parent.width
-        paragraphs: Welcome.paragraphs(Welcome.beats[story.told].id)
-        shown: story.telling && !Welcome.asking
-    }
-
-    // The offer: a prompt, then the options, hanging from a short line under the words.
+    // The words and the offer together, between the line (mid screen) and the progress at the bottom: on a short screen
+    // they move up first, then shrink, so that nothing lands on anything else.
     Item {
-        id: offer
+        id: words
 
-        readonly property var options: Welcome.beats[story.told].offer ? Welcome.offers[Welcome.beats[story.told].offer] : []
-        readonly property bool shown: story.telling && narration.settled && options.length > 0 && !Welcome.asking
+        readonly property real needed: narration.implicitHeight + (offer.options.length > 0 ? 28 + 92 : 0)
+        readonly property real highest: Math.round(story.height * 0.52)
+        readonly property real lowest: story.height - 70
 
-        x: (parent.width - width) / 2
-        y: narration.y + narration.implicitHeight + 28
-        width: Math.min(parent.width - 120, row.implicitWidth + 40)
-        height: 92
-        opacity: shown ? 1 : 0
-        visible: opacity > 0
+        width: story.width
+        height: needed
+        y: Math.max(highest, Math.min(Math.round(story.height * 0.56), lowest - needed))
+        scale: Math.min(1, (lowest - highest) / needed)
+        transformOrigin: Item.Top
 
-        Behavior on opacity {
-            NumberAnimation { duration: offer.shown ? Anim.d(420) : Anim.exitFade }
+        Narration {
+            id: narration
+            width: parent.width
+            paragraphs: Welcome.paragraphs(Welcome.beats[story.told].id)
+            shown: story.telling && !Welcome.asking
         }
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Welcome.t(Welcome.beats[story.told].id + ".offer")
-            font.family: Theme.fontMono
-            font.pixelSize: 12
-            color: Theme.muted
-        }
+        // The offer: a prompt, then the options, hanging from a short line under the words.
+        Item {
+            id: offer
 
-        Row {
-            id: row
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 30
-            spacing: 20
+            readonly property var options: Welcome.beats[story.told].offer ? Welcome.offers[Welcome.beats[story.told].offer] : []
+            readonly property bool shown: story.telling && narration.settled && options.length > 0 && !Welcome.asking
 
-            Repeater {
-                model: offer.options
+            x: (parent.width - width) / 2
+            y: narration.implicitHeight + 28
+            width: Math.min(parent.width - 120, row.implicitWidth + 40)
+            height: 92
+            opacity: shown ? 1 : 0
+            visible: opacity > 0
 
-                Item {
-                    id: option
+            Behavior on opacity {
+                NumberAnimation { duration: offer.shown ? Anim.d(420) : Anim.exitFade }
+            }
 
-                    required property var modelData
-                    readonly property bool current: modelData.on()
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Welcome.t(Welcome.beats[story.told].id + ".offer")
+                font.family: Theme.fontMono
+                font.pixelSize: 12
+                color: Theme.muted
+            }
 
-                    width: modelData.color ? 22 : label.implicitWidth
-                    height: 44
+            Row {
+                id: row
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 30
+                spacing: 20
 
-                    // an accent swatch, framed when it is the one in use
-                    Rectangle {
-                        visible: option.modelData.color !== undefined
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 20
-                        height: 20
-                        color: option.modelData.color ?? "transparent"
-                        border.width: option.current ? 2 : 0
-                        border.color: Theme.text
-                    }
-                    Text {
-                        id: label
-                        visible: option.modelData.color === undefined
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 1
-                        text: option.modelData.label
-                        font.family: Theme.fontUi
-                        font.pixelSize: 15
-                        font.weight: option.current ? Font.DemiBold : Font.Normal
-                        color: option.current ? Theme.text : Theme.muted
-                    }
-                    Rectangle {
-                        visible: option.modelData.color === undefined
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 26
-                        width: option.current ? parent.width : 0
-                        height: 2
-                        color: Theme.accent
+                Repeater {
+                    model: offer.options
 
-                        Behavior on width {
-                            NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
+                    Item {
+                        id: option
+
+                        required property var modelData
+                        readonly property bool current: modelData.on()
+
+                        width: modelData.color ? 22 : label.implicitWidth
+                        height: 44
+
+                        // an accent swatch, framed when it is the one in use
+                        Rectangle {
+                            visible: option.modelData.color !== undefined
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 20
+                            height: 20
+                            color: option.modelData.color ?? "transparent"
+                            border.width: option.current ? 2 : 0
+                            border.color: Theme.text
                         }
-                    }
-                    Text {
-                        visible: option.modelData.key !== ""
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 30
-                        text: option.modelData.key
-                        font.family: Theme.fontMono
-                        font.pixelSize: 10
-                        color: Theme.borderStrong
-                    }
+                        Text {
+                            id: label
+                            visible: option.modelData.color === undefined
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 1
+                            text: option.modelData.label
+                            font.family: Theme.fontUi
+                            font.pixelSize: 15
+                            font.weight: option.current ? Font.DemiBold : Font.Normal
+                            color: option.current ? Theme.text : Theme.muted
+                        }
+                        Rectangle {
+                            visible: option.modelData.color === undefined
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 26
+                            width: option.current ? parent.width : 0
+                            height: 2
+                            color: Theme.accent
 
-                    HoverHandler {
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                    TapHandler {
-                        onTapped: option.modelData.pick()
+                            Behavior on width {
+                                NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
+                            }
+                        }
+                        Text {
+                            visible: option.modelData.key !== ""
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 30
+                            text: option.modelData.key
+                            font.family: Theme.fontMono
+                            font.pixelSize: 10
+                            color: Theme.borderStrong
+                        }
+
+                        HoverHandler {
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: option.modelData.pick()
+                        }
                     }
                 }
             }
-        }
 
-        // the name of the swatch in use, and how to walk through them
-        Text {
-            visible: Welcome.beats[story.told].offer === "accent"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 76
-            text: {
-                const on = offer.options.find(o => o.on());
-                return (on ? on.label.toLowerCase() : "") + "   ↑↓ choose";
+            // the name of the swatch in use, and how to walk through them
+            Text {
+                visible: Welcome.beats[story.told].offer === "accent"
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 76
+                text: {
+                    const on = offer.options.find(o => o.on());
+                    return (on ? on.label.toLowerCase() : "") + "   ↑↓ choose";
+                }
+                font.family: Theme.fontMono
+                font.pixelSize: 11
+                color: Theme.muted
             }
-            font.family: Theme.fontMono
-            font.pixelSize: 11
-            color: Theme.muted
-        }
-        Text {
-            visible: Welcome.beats[story.told].offer !== "accent"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 66
-            text: "↑↓ choose"
-            font.family: Theme.fontMono
-            font.pixelSize: 11
-            color: Theme.borderStrong
+            Text {
+                visible: Welcome.beats[story.told].offer !== "accent"
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 76
+                text: "↑↓ choose"
+                font.family: Theme.fontMono
+                font.pixelSize: 11
+                color: Theme.borderStrong
+            }
         }
     }
 
