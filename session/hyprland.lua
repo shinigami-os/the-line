@@ -207,6 +207,8 @@ hl.on("hyprland.start", function()
     the_line_spread_workspaces()
     hl.exec_cmd("dbus-update-activation-environment --all")
     hl.exec_cmd("hyprctl setcursor TheLine 24")
+    -- apps that draw their own title bar keep only close: tiling has no use for minimise and maximise
+    hl.exec_cmd("gsettings set org.gnome.desktop.wm.preferences button-layout :close")
     hl.exec_cmd(SHELL .. "/session/the-line-shell")   -- the shell, started again if it ever crashes
     hl.exec_cmd(SHELL .. "/session/the-line-clipboard --login")   -- clipboard history, with its settings
     hl.exec_cmd(SHELL .. "/session/the-line-apply idle")     -- hypridle, with your idle times (config.json)
