@@ -217,6 +217,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(SHELL .. "/session/the-line-shell")   -- the shell, started again if it ever crashes
     hl.exec_cmd(SHELL .. "/session/the-line-clipboard --login")   -- clipboard history, with its settings
     hl.exec_cmd(SHELL .. "/session/the-line-apply idle")     -- hypridle, with your idle times (config.json)
+    hl.exec_cmd("command -v udiskie >/dev/null && udiskie --no-tray")   -- USB sticks mount by themselves
     hl.exec_cmd(SHELL .. "/session/the-line-apply readme")   -- ~/.config/the-line/README.md: what each file holds
 end)
 
