@@ -271,6 +271,7 @@ install_files() {
     put 644 "$src/session/the-line.desktop" "$share/wayland-sessions/the-line.desktop"
     put 644 "$src/session/the-line-settings.desktop" "$share/applications/the-line-settings.desktop"
     put 644 "$src/session/the-line-session.target" "$dest/usr/lib/systemd/user/the-line-session.target"
+    put 644 "$src/session/the-line-mimeapps.list" "$dest/etc/xdg/the-line-mimeapps.list"
     put 644 "$src/session/org.kira.the-line.settings.policy" "$share/polkit-1/actions/org.kira.the-line.settings.policy"
 
     # the settings app's icon, in the size it has
@@ -306,7 +307,7 @@ uninstall() {
         say "  login screen: $greetd is back as it was"
     fi
     rm -rf "$tree" "$tree.new"
-    rm -f "$bin/the-line-session" "$share/wayland-sessions/the-line.desktop" "$dest/usr/lib/systemd/user/the-line-session.target" "$share/applications/the-line-settings.desktop" \
+    rm -f "$bin/the-line-session" "$share/wayland-sessions/the-line.desktop" "$dest/usr/lib/systemd/user/the-line-session.target" "$dest/etc/xdg/the-line-mimeapps.list" "$share/applications/the-line-settings.desktop" \
         "$share/polkit-1/actions/org.kira.the-line.settings.policy"
     rm -f "$share"/icons/hicolor/*/apps/the-line-settings.png
     rm -rf "$share/icons/TheLine"

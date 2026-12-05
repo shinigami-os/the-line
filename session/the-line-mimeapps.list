@@ -1,0 +1,3 @@
+# The Line's defaults, read only in its session (XDG_CURRENT_DESKTOP). Yours, in ~/.config/mimeapps.list, win.
+[Default Applications]
+inode/directory=voxel.desktop
