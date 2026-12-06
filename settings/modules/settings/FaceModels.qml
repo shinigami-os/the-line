@@ -33,7 +33,7 @@ Item {
     function add(label) {
         naming = false;
         refocus();
-        Sys.run(["face", "add", label.replace(/,/g, "").trim().slice(0, 24) || "Face " + (list.length + 1)], "Look at the camera…");
+        Sys.run(["face", "add", label.replace(/,/g, "").replace(/^[\s-]+/, "").trim().slice(0, 24) || "Face " + (list.length + 1)], "Look at the camera…");
     }
 
     function remove(face) {

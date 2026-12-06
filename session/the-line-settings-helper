@@ -104,9 +104,9 @@ face)
     case "${2:-}" in
     add)
         label="${3:-}"
-        case "$label" in ''|*,*|*[[:cntrl:]]*) die "A name, without commas" ;; esac
+        case "$label" in ''|-*|*,*|*[[:cntrl:]]*) die "A name, without commas, not starting with a dash" ;; esac
         [ "${#label}" -le 24 ] || die "24 characters at most"
-        howdy -U "$user" -y add "$label"
+        howdy -U "$user" -y -- add "$label"
         ;;
     remove)
         id="${3:-}"
