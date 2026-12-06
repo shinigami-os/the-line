@@ -102,7 +102,7 @@ hl.config({
         },
         resize_on_border = true,
         no_focus_fallback = true,
-        allow_tearing = true,
+        allow_tearing = false,
     },
     decoration = {
         rounding = 0,
@@ -127,7 +127,7 @@ hl.config({
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
         background_color = "rgba(000000ff)",
-        vrr = 1,
+        vrr = 2,
         mouse_move_enables_dpms = true,
         key_press_enables_dpms = true,
         animate_manual_resizes = false,
