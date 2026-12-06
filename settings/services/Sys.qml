@@ -32,7 +32,7 @@ Singleton {
     property string line: "—"
     property string hyprsunset: "—"     // night light's tool: "installed" or "not installed"
 
-    property var faces: []                 // [{ id, label, time }] from /etc/howdy/models/<user>.dat
+    property var faces: []                 // [{ id, label, time }] from howdy's models/<user>.dat
     property bool faceGreetd: false        // ... for the login screen
     property string fingerprint: "—"
 
@@ -148,7 +148,7 @@ Singleton {
             "echo os=$(. /etc/os-release; echo $PRETTY_NAME)",
             "command -v hyprsunset >/dev/null && echo sunset=installed || echo sunset=not installed",
             "echo fingerprint=$(fprintd-list \"$USER\" 2>&1 | head -n1)",
-            "echo faces=$(cat /etc/howdy/models/$USER.dat 2>/dev/null | tr -d '\\n')",
+            "echo faces=$(cat /etc/howdy/models/$USER.dat /lib/security/howdy/models/$USER.dat /usr/lib/security/howdy/models/$USER.dat 2>/dev/null | head -n1 | tr -d '\\n')",
             "d=/etc/elogind; [ -d /run/systemd/system ] && d=/etc/systemd; f=$d/logind.conf.d/50-the-line.conf; echo lid=$(sed -n 's/^HandleLidSwitch=//p' $f 2>/dev/null); echo sleepkey=$(sed -n 's/^HandleSuspendKey=//p' $f 2>/dev/null)"
         ].join("; ")]
         stdout: StdioCollector {

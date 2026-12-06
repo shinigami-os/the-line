@@ -23,7 +23,9 @@ have_module() {
 
 face=
 finger=
-have_module pam_howdy.so && [ -s "/etc/howdy/models/$user.dat" ] && face=1
+# howdy keeps its models in /etc/howdy (Arch, Kira) or in /lib/security/howdy (Debian, Ubuntu)
+have_module pam_howdy.so && face_models=$(ls "/etc/howdy/models/$user.dat" "/lib/security/howdy/models/$user.dat" "/usr/lib/security/howdy/models/$user.dat" 2>/dev/null | head -n1) \
+    && [ -n "$face_models" ] && [ -s "$face_models" ] && face=1
 have_module pam_fprintd.so && command -v fprintd-list >/dev/null 2>&1 \
     && fprintd-list "$user" 2>/dev/null | grep -q ' - #[0-9]' && finger=1
 
