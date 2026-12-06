@@ -39,7 +39,7 @@ Singleton {
             app: app,
             title: title,
             body: body,
-            time: Qt.formatDateTime(new Date(), "HH:mm"),
+            time: Config.timeLabel(new Date(), false),
             read: UiState.openPanel === "tc",
             urgency: urgency ?? 1,
             ref: ref ?? null

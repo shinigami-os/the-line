@@ -263,7 +263,7 @@ Item {
         y: surface.lineY - height - 22 + (shown ? 0 : 10)
         readonly property bool shown: surface.settled && !surface.unlocking
         textFormat: Text.PlainText
-        text: Qt.formatTime(Time.now, "HH:mm")
+        text: Config.clockText(Time.now, false)
         font.family: Theme.fontUi
         font.pixelSize: 112
         font.weight: Font.Light
@@ -277,6 +277,21 @@ Item {
             enabled: surface.settled
             NumberAnimation { duration: Anim.d(420); easing.type: Anim.easing }
         }
+    }
+
+    // The 12-hour clock's am or pm, small, on the time's baseline.
+    Text {
+        anchors.baseline: clock.baseline
+        anchors.left: clock.right
+        anchors.leftMargin: 12
+        visible: Config.clock12h
+        textFormat: Text.PlainText
+        text: Config.meridiem(Time.now)
+        font.family: Theme.fontMono
+        font.pixelSize: 22
+        font.weight: Font.Medium
+        color: Theme.muted
+        opacity: clock.opacity
     }
 
     // Who, the date, and what PAM says (howdy looking, a refused password).

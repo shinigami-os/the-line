@@ -58,6 +58,24 @@ Singleton {
     readonly property string nightTo: adapter.nightTo
     readonly property string iconTheme: adapter.iconTheme
     readonly property bool pulseFocusedOnly: adapter.pulseFocusedOnly
+    readonly property bool clock12h: adapter.clock12h
+
+    // The time of day as the clock shows it: "13:49", or "1:49" with the 12-hour clock (meridiem() is then the am or pm that
+    // goes with it; written out here, not Qt's AP, which follows the locale and may be "a.m." or empty).
+    function clockText(date, seconds) {
+        // (Qt's "h" is a 12-hour hour only when an AP is in the format too, so the hour is made here)
+        const h = clock12h ? String(date.getHours() % 12 || 12) : String(date.getHours()).padStart(2, "0");
+        return h + ":" + Qt.formatTime(date, seconds ? "mm:ss" : "mm");
+    }
+
+    function meridiem(date) {
+        return clock12h ? (date.getHours() < 12 ? "am" : "pm") : "";
+    }
+
+    // One piece of text for the small places (a notification's time, Settings): "13:49" or "1:49 pm".
+    function timeLabel(date, seconds) {
+        return clockText(date, seconds) + (clock12h ? " " + meridiem(date) : "");
+    }
 
     // "22:00" to "08:00" holds `now` (a Date), across midnight too.
     function within(from, to, now) {
@@ -290,6 +308,7 @@ Singleton {
             property bool clipboardWipeOnLogin: false      // empty the history at each login
             property real levelStep: 2                     // % per press for volume, brightness, keyboard backlight
             property bool clockSeconds: true               // seconds on the clock tile (off: the line redraws once a minute)
+            property bool clock12h: false                  // 1:49 pm instead of 13:49
             property bool kiraVoice: true                  // Kira's quotes on an empty workspace, and her one-off lines
             property bool workspaceScrollInverted: false   // SUPER+scroll: scroll down for the next workspace
             property string wallpaper: root.shellRoot + "/assets/wallpapers/default.png"   // The Line's own; "" = leave it to another tool

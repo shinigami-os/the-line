@@ -30,7 +30,7 @@ Tile {
     readonly property string levelName: alertShown ? LineState.alertName : ({ "vol": "Volume", "bri": "Brightness", "kbd": "Keyboard backlight" })[LineState.gaugeKind] ?? ""
     readonly property string levelValue: alertShown ? LineState.alertDetail : LineState.gaugeKind === "vol" && Audio.muted ? "muted" : Math.round(LineState.gaugeValue * 100) + "%"
 
-    restW: levelShown ? Math.max(152, levelRow.implicitWidth + 40) : (ClockFace.binary ? 176 : 152)
+    restW: levelShown ? Math.max(152, levelRow.implicitWidth + 40) : (ClockFace.binary ? 176 : Config.clock12h ? 172 : 152)
     toastW: LineState.toastW
     toastH: LineState.toastH
     openW: 720
@@ -119,8 +119,10 @@ Tile {
             Row {
                 id: clockRow
 
-                readonly property string full: ClockFace.binary ? String(Math.floor(Time.now.getTime() / 1000)) : Qt.formatTime(Time.now, Time.seconds ? "HH:mm:ss" : "HH:mm")
-                readonly property int split: ClockFace.binary ? full.length - 2 : 5
+                // (the 12-hour clock: 1:49 + the seconds + a small muted pm; Config.clockText)
+                readonly property string unix: String(Math.floor(Time.now.getTime() / 1000))
+                readonly property string main: ClockFace.binary ? unix.slice(0, unix.length - 2) : Config.clockText(Time.now, false)
+                readonly property string secs: ClockFace.binary ? unix.slice(-2) : Qt.formatTime(Time.now, "ss")
 
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
@@ -128,7 +130,7 @@ Tile {
                 Text {
                     id: mainTime
                     textFormat: Text.PlainText
-                    text: clockRow.full.slice(0, clockRow.split)
+                    text: clockRow.main
                     font.family: ClockFace.binary ? Theme.fontMono : Theme.fontUi
                     font.pixelSize: ClockFace.binary ? 15 : 17
                     font.weight: Font.DemiBold
@@ -139,11 +141,22 @@ Tile {
                     anchors.topMargin: 1
                     visible: Time.seconds
                     textFormat: Text.PlainText
-                    text: clockRow.full.slice(clockRow.split + (ClockFace.binary ? 0 : 1))
+                    text: clockRow.secs
                     font.family: Theme.fontMono
                     font.pixelSize: 9
                     font.weight: Font.Medium
                     color: Theme.accent
+                }
+                Text {
+                    anchors.bottom: mainTime.bottom
+                    anchors.bottomMargin: 3
+                    visible: Config.clock12h && !ClockFace.binary
+                    textFormat: Text.PlainText
+                    text: Config.meridiem(Time.now)
+                    font.family: Theme.fontMono
+                    font.pixelSize: 9
+                    font.weight: Font.Medium
+                    color: Theme.muted
                 }
             }
             // Short date at rest; written out in full while the panel is open.

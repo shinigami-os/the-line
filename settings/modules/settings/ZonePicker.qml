@@ -53,7 +53,7 @@ Item {
         x: 12
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: Sys.timezone.replace(/_/g, " ") + "      " + Qt.formatTime(Time.now, "HH:mm") + (zones.active ? "      ↵ change" : "")
+        text: Sys.timezone.replace(/_/g, " ") + "      " + Config.timeLabel(Time.now, false) + (zones.active ? "      ↵ change" : "")
         font.family: Theme.fontMono
         font.pixelSize: 12
         color: Theme.text

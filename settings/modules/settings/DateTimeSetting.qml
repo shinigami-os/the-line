@@ -42,7 +42,7 @@ Item {
         x: 12
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: Qt.formatDateTime(Time.now, "dddd d MMMM yyyy   HH:mm:ss")
+        text: Qt.formatDate(Time.now, "dddd d MMMM yyyy") + "   " + Config.timeLabel(Time.now, true)
             + (clock.active ? (Sys.ntp ? "      set automatically" : "      ↵ change") : "")
         font.family: Theme.fontMono
         font.pixelSize: 12
