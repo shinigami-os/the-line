@@ -1,7 +1,7 @@
 //@ pragma AppId the-line-settings
 
 import QtQuick
-import TheLine.Ui
+import TheLine.Ui 1.1
 import Quickshell
 import Quickshell.Io
 import qs.modules.settings

@@ -2,7 +2,7 @@
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 
 import QtQuick
-import TheLine.Ui
+import TheLine.Ui 1.1
 import Quickshell
 import Quickshell.Wayland
 import qs.services
