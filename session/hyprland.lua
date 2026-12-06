@@ -335,12 +335,12 @@ bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggl
 bind("SUPER+XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true, desc = "Volume and brightness: Mute the microphone" })
 -- The step size is the shell's "levelStep" setting (2% by default).
 local LINE = QS .. " ipc call line "
-bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(LINE .. "volumeStep 1"), { locked = true, repeating = true, desc = "Volume and brightness: Volume up" })
-bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(LINE .. "volumeStep -1"), { locked = true, repeating = true, desc = "Volume and brightness: Volume down" })
-bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(LINE .. "brightnessStep 1"), { locked = true, repeating = true, desc = "Volume and brightness: Brightness up" })
-bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(LINE .. "brightnessStep -1"), { locked = true, repeating = true, desc = "Volume and brightness: Brightness down" })
-bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(LINE .. "kbdStep 1"), { locked = true, repeating = true, desc = "Volume and brightness: Keyboard backlight up" })
-bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(LINE .. "kbdStep -1"), { locked = true, repeating = true, desc = "Volume and brightness: Keyboard backlight down" })
+bind("XF86AudioRaiseVolume", hl.dsp.global("the-line:volumeUp"), { locked = true, repeating = true, desc = "Volume and brightness: Volume up" })
+bind("XF86AudioLowerVolume", hl.dsp.global("the-line:volumeDown"), { locked = true, repeating = true, desc = "Volume and brightness: Volume down" })
+bind("XF86MonBrightnessUp", hl.dsp.global("the-line:brightnessUp"), { locked = true, repeating = true, desc = "Volume and brightness: Brightness up" })
+bind("XF86MonBrightnessDown", hl.dsp.global("the-line:brightnessDown"), { locked = true, repeating = true, desc = "Volume and brightness: Brightness down" })
+bind("XF86KbdBrightnessUp", hl.dsp.global("the-line:kbdBacklightUp"), { locked = true, repeating = true, desc = "Volume and brightness: Keyboard backlight up" })
+bind("XF86KbdBrightnessDown", hl.dsp.global("the-line:kbdBacklightDown"), { locked = true, repeating = true, desc = "Volume and brightness: Keyboard backlight down" })
 
 -- Media
 bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true, desc = "Media: Play / pause" })

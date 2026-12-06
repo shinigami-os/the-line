@@ -231,6 +231,38 @@ ShellRoot {
         description: "Power menu, on Power off (the power button)"
         onPressed: root.togglePower(3)
     }
+    // The volume, brightness and keyboard backlight keys. Global shortcuts, not `qs ipc call`: a key held down repeats thirty
+    // times a second, and every call was a new Qt process.
+    Shortcut {
+        name: "volumeUp"
+        description: "Volume up"
+        onPressed: Audio.step(Config.levelStep / 100)
+    }
+    Shortcut {
+        name: "volumeDown"
+        description: "Volume down"
+        onPressed: Audio.step(-Config.levelStep / 100)
+    }
+    Shortcut {
+        name: "brightnessUp"
+        description: "Brightness up"
+        onPressed: Brightness.step(1)
+    }
+    Shortcut {
+        name: "brightnessDown"
+        description: "Brightness down"
+        onPressed: Brightness.step(-1)
+    }
+    Shortcut {
+        name: "kbdBacklightUp"
+        description: "Keyboard backlight up"
+        onPressed: KbdBacklight.step(1)
+    }
+    Shortcut {
+        name: "kbdBacklightDown"
+        description: "Keyboard backlight down"
+        onPressed: KbdBacklight.step(-1)
+    }
     // The line's dialogs: open on the focused screen, closed by the same key.
     function toggleDialog(key) {
         const here = root.focusedScreen();
