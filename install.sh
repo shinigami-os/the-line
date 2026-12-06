@@ -260,6 +260,21 @@ copy_tree() { # copy_tree <from> <to>
     chmod -R u=rwX,go=rX "$2"
 }
 
+# Puts the directory $1 where $2 is. With mv --exchange the two trade places in one step: a running shell sees the old tree or
+# the new one, never none. Without it the old one is moved aside first (a moment with nothing there), then the new one in.
+swap_dir() {
+    if [ -d "$2" ] && [ ! -L "$2" ] && mv --exchange "$1" "$2" 2>/dev/null; then
+        rm -rf "$1"   # (it holds the old one now)
+    else
+        rm -rf "$2.old"
+        if [ -e "$2" ] || [ -L "$2" ]; then
+            mv "$2" "$2.old"
+        fi
+        mv "$1" "$2"
+        rm -rf "$2.old"   # (a link to a checkout from --dev: only the link goes)
+    fi
+}
+
 install_tree() {
     step "Installing to ${tree#"$dest"}"
     mkdir -p "$share"
@@ -276,8 +291,10 @@ install_tree() {
             copy_tree "$src/$item" "$tree.new/"
         done
         chmod 755 "$tree.new"
-        rm -rf "$tree"   # (a link to a checkout from --dev: only the link goes)
-        mv "$tree.new" "$tree"
+        # what a checkout holds besides the program: build output, caches, git's ignore lists
+        rm -rf "$tree.new/cursor/build"
+        find "$tree.new" \( -name .gitignore -o -name __pycache__ -o -name '*.pyc' \) -exec rm -rf {} + 2>/dev/null || true
+        swap_dir "$tree.new" "$tree"
         say "  copied ($(cat "$src/VERSION" 2>/dev/null || echo '?'))"
     fi
 }
@@ -304,8 +321,7 @@ install_ui() {
             cp -RL "$qml/TheLine/Core" "$qml/TheLine.new/Core"
             chmod -R u=rwX,go=rX "$qml/TheLine.new/Core"
         fi
-        rm -rf "$qml/TheLine"   # (a link to a checkout from --dev: only the link goes)
-        mv "$qml/TheLine.new" "$qml/TheLine"
+        swap_dir "$qml/TheLine.new" "$qml/TheLine"
         say "  copied from $from"
     fi
 }
@@ -407,8 +423,23 @@ uninstall() {
     done
     rm -f "$share"/icons/hicolor/*/apps/the-line-settings.png
     rm -rf "$share/icons/TheLine"
+    if [ -z "$dest" ]; then
+        # what Settings wrote into /etc, each only if it is ours
+        for f in /etc/udev/rules.d/61-the-line-charge-limit.rules /etc/elogind/logind.conf.d/50-the-line.conf /etc/systemd/logind.conf.d/50-the-line.conf; do
+            if grep -q "Written by The Line" "$f" 2>/dev/null; then
+                rm -f "$f"
+                say "  $f removed"
+            fi
+        done
+        if grep -q 'pam_howdy.so  # the-line' /etc/pam.d/greetd 2>/dev/null; then
+            grep -v 'pam_howdy.so  # the-line' /etc/pam.d/greetd > /etc/pam.d/greetd.new && mv -f /etc/pam.d/greetd.new /etc/pam.d/greetd
+            say "  face sign-in is out of /etc/pam.d/greetd"
+        fi
+    fi
     say "  done. Your settings in ~/.config/the-line and the state in ~/.local/state/the-line were left alone."
     say "  ${dim}The Line UI (TheLine.Ui) stays installed: the other apps that draw with it use it too.${plain}"
+    say "  ${dim}Other apps' colours and the GNOME settings The Line changed are each user's: before this, they run${plain}"
+    say "  ${dim}  /usr/share/the-line/session/the-line-app-theme --restore   (it goes with the tree)${plain}"
 }
 
 # ------------------------------------------------------------------------------------------------ go
