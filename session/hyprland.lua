@@ -38,7 +38,11 @@ local function load_user(name)
     local f = io.open(path, "r")
     if f then
         f:close()
-        dofile(path)
+        -- a mistake in one of these files must not take the rest of this one with it (keys.lua is loaded before every bind)
+        local ok, err = pcall(dofile, path)
+        if not ok then
+            hl.notification.create({ text = "The Line: " .. name .. ".lua was skipped, it has an error:\n" .. tostring(err), timeout = 20000 })
+        end
     end
 end
 
