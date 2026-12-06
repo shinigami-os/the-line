@@ -208,9 +208,18 @@ Scope {
         WlrLayershell.namespace: "the-line-strut"
     }
 
+    // Fullscreen (or before the intro) and nothing to show: the surface isn't there. A transparent surface across a fullscreen
+    // film or game still costs a blend on every frame, keeps the compositor from putting the window straight on the screen,
+    // and its tiles went on changing a second at a time underneath. It comes back, mapped, as soon as the line is wanted:
+    // a peek, a pulse or a gauge (these start a moment late meanwhile, see LineState.lead), a dialog, a flash, keep awake
+    // (an idle inhibitor needs a surface), the story, the lock.
+    readonly property bool needed: stage < 3 || target < 3 || peek || lineEvent || keysHere || storyHere
+        || Power.keepAwake || LineState.flashOn || LineState.alertName !== ""
+
     PanelWindow {
         id: win
 
+        visible: root.needed
         screen: root.modelData
         anchors {
             top: true
