@@ -413,12 +413,12 @@ Tile {
                 spacing: 4
 
                 Repeater {
-                    model: Notifs.list.slice(0, 4)
+                    model: Notifs.cards
 
                     PanelItem {
                         id: card
 
-                        required property var modelData
+                        required property var model
                         required property int index
 
                         order: 2 + index
@@ -430,7 +430,7 @@ Tile {
                             anchors.fill: parent
                             color: cardHover.hovered ? Theme.surface2 : "transparent"
                             border.width: 1
-                            border.color: card.modelData.read ? Theme.border : Theme.borderStrong
+                            border.color: card.model.read ? Theme.border : Theme.borderStrong
 
                             Behavior on color {
                                 ColorAnimation { duration: Anim.hover }
@@ -442,7 +442,7 @@ Tile {
                             id: cardHover
                         }
                         TapHandler {
-                            onTapped: Notifs.activate(card.modelData.id)
+                            onTapped: Notifs.activate(card.model.nid)
                         }
 
                         // Swipe it sideways to dismiss it (no action taken): past a third of its width it leaves, else it
@@ -469,7 +469,7 @@ Tile {
                             NumberAnimation {
                                 duration: Anim.base
                                 easing.type: Anim.easing
-                                onRunningChanged: if (!running && card.leaving) Notifs.dismiss(card.modelData.id)
+                                onRunningChanged: if (!running && card.leaving) Notifs.dismiss(card.model.nid)
                             }
                         }
 
@@ -486,7 +486,7 @@ Tile {
 
                                 Text {
                                     textFormat: Text.PlainText
-                                    text: card.modelData.app
+                                    text: card.model.app
                                     font.family: Theme.fontMono
                                     font.pixelSize: 11
                                     color: Theme.muted
@@ -494,7 +494,7 @@ Tile {
                                 Text {
                                     anchors.right: parent.right
                                     textFormat: Text.PlainText
-                                    text: card.modelData.time
+                                    text: card.model.time
                                     font.family: Theme.fontMono
                                     font.pixelSize: 11
                                     color: Theme.muted
@@ -503,7 +503,7 @@ Tile {
                             Text {
                                 width: parent.width
                                 textFormat: Text.PlainText
-                                text: card.modelData.title
+                                text: card.model.title
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
@@ -513,7 +513,7 @@ Tile {
                             Text {
                                 width: parent.width
                                 textFormat: Text.PlainText
-                                text: card.modelData.body
+                                text: card.model.body
                                 font.family: Theme.fontUi
                                 font.pixelSize: 12
                                 font.weight: Font.Medium

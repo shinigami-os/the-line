@@ -24,8 +24,16 @@ Singleton {
 
     readonly property int unread: list.filter(n => !n.read).length
 
+    // What the daemon's Notification object is, to dismiss it: a notification from the bus, not a string (the welcome's
+    // demo card passes a word) or nothing.
+    function drop(n) {
+        if (typeof n?.ref?.dismiss === "function")
+            n.ref.dismiss();
+    }
+
     // urgency: 0 low, 1 normal, 2 critical. ref: the daemon's Notification object, if it came from the bus.
-    function push(app, title, body, urgency, ref) {
+    // transient: shown, but not kept in the list.
+    function push(app, title, body, urgency, ref, transient) {
         const n = {
             id: ++_seq,
             app: app,
@@ -36,14 +44,24 @@ Singleton {
             urgency: urgency ?? 1,
             ref: ref ?? null
         };
-        list = [n].concat(list).slice(0, 20);
+        if (transient) {
+            drop(n);
+        } else {
+            // the daemon keeps a notification until it is told: the ones pushed out of the list are let go
+            const all = [n].concat(list);
+            for (const old of all.slice(20))
+                drop(old);
+            list = all.slice(0, 20);
+        }
         remember(app);
         // muted apps go to the list silently; urgent ones get through do not disturb unless that is turned off
         const muted = (Config.notifMuted ?? []).indexOf(app) >= 0;
         const hushed = quiet && !(n.urgency === 2 && Config.dndUrgent);
         const toastable = n.urgency > 0 && !muted && !hushed && UiState.openPanel !== "tc";
         _pending = toastable ? n : null;
-        LineState.pulse(toastable && toast === null, n.urgency === 2 ? Theme.error : Theme.accent);
+        // (a muted app or do not disturb makes no pulse either: the list is all they do)
+        if (!muted && !hushed)
+            LineState.pulse(toastable && toast === null, n.urgency === 2 ? Theme.error : Theme.accent);
         if (n.urgency === 2 && toastable)
             LineState.flash(Theme.error, 2);
         if (toastable)
@@ -77,7 +95,7 @@ Singleton {
 
     function clear() {
         for (const n of list)
-            n.ref?.dismiss();
+            drop(n);
         list = [];
     }
 
@@ -90,7 +108,7 @@ Singleton {
         if (action)
             action.invoke();
         else
-            n.ref?.dismiss();
+            drop(n);
         list = list.filter(x => x.id !== id);
         UiState.close();
     }
@@ -100,9 +118,51 @@ Singleton {
         const n = list.find(x => x.id === id);
         if (!n)
             return;
-        n.ref?.dismiss();
+        drop(n);
         list = list.filter(x => x.id !== id);
     }
+
+    // The daemon's notification was replaced by the same app (a progress, a track): its text is the new one.
+    function refresh(ref) {
+        const same = x => x?.ref === ref;
+        const fresh = n => Object.assign({}, n, { title: ref.summary, body: ref.body });
+        list = list.map(n => same(n) ? fresh(n) : n);
+        if (same(toast))
+            toast = fresh(toast);
+        if (same(lastToast))
+            lastToast = fresh(lastToast);
+    }
+
+    // The first cards of the list as a model of their own: a change in the list keeps the cards that stay, so one being
+    // swiped is not rebuilt under the finger, and one swiped away doesn't come back for a moment.
+    readonly property int cardCount: 4
+    property alias cards: cardModel
+    ListModel {
+        id: cardModel
+    }
+    function syncCards() {
+        const want = list.slice(0, cardCount);
+        for (let i = cardModel.count - 1; i >= 0; i--) {
+            if (!want.some(n => n.id === cardModel.get(i).nid))
+                cardModel.remove(i);
+        }
+        want.forEach((n, i) => {
+            const row = { nid: n.id, app: n.app, title: n.title, body: n.body, time: n.time, read: n.read, urgency: n.urgency };
+            let at = -1;
+            for (let k = 0; k < cardModel.count; k++) {
+                if (cardModel.get(k).nid === n.id)
+                    at = k;
+            }
+            if (at < 0) {
+                cardModel.insert(i, row);
+            } else {
+                if (at !== i)
+                    cardModel.move(at, i, 1);
+                cardModel.set(i, row);
+            }
+        });
+    }
+    onListChanged: syncCards()
 
     function forget(ref) {
         list = list.filter(x => x.ref !== ref);
@@ -119,7 +179,9 @@ Singleton {
             notification.tracked = true;
             notification.closed.connect(() => root.forget(notification));
             const urgency = notification.urgency === NotificationUrgency.Critical ? 2 : (notification.urgency === NotificationUrgency.Low ? 0 : 1);
-            root.push(notification.appName || "notification", notification.summary, notification.body, urgency, notification);
+            notification.summaryChanged.connect(() => root.refresh(notification));
+            notification.bodyChanged.connect(() => root.refresh(notification));
+            root.push(notification.appName || "notification", notification.summary, notification.body, urgency, notification, notification.transient);
         }
     }
 

@@ -272,7 +272,7 @@ Singleton {
     Timer {
         id: notifyTimer
         interval: 1600
-        onTriggered: Notifs.push("The Line", root.t("clock.notify.title"), root.t("clock.notify.body"), 1, "welcome")
+        onTriggered: Notifs.push("The Line", root.t("clock.notify.title"), root.t("clock.notify.body"), 1, null)
     }
 
     // beat 7: the gauge sweeps, as a volume key would
