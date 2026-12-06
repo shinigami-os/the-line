@@ -40,9 +40,12 @@ Singleton {
         LineState.showGauge("bri", value);
     }
 
+    // The laptop's own panel is one of the screens (with the lid closed and only external screens there is nothing to read).
+    readonly property bool panelOn: Quickshell.screens.some(s => /^(eDP|LVDS|DSI)/.test(s.name))
+
     BacklightReader {
         id: reader
-        active: !Lock.locked
+        active: !Lock.locked && root.panelOn
         // what the hardware says while a set is still on its way is the old level
         onValueChanged: if (!setter.running) root.value = reader.value
     }
