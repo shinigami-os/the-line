@@ -24,6 +24,11 @@ Item {
     readonly property bool settled: glide === 1
     readonly property bool unlocking: Lock.phase === "unlocking"
 
+    // the ticks of a password of `length` characters that fit on the line
+    function ticks(length) {
+        return Math.min(length, Math.max(1, Math.floor((width - 160) / 12)));
+    }
+
     property real shake: 0
     property bool draining: false
     property bool drainGo: false
@@ -104,10 +109,24 @@ Item {
         }
     }
 
-    Item {
+    // The keys. A TextInput, not a plain Item: dead keys, compose and input methods only reach an item that takes text,
+    // and on a layout with ^ and ¨ a password with an ê or an ë could not be typed here. It stays empty: what it
+    // receives goes to Lock.type() and is cleared at once, so nothing of the password is kept in it.
+    TextInput {
         id: keys
-        anchors.fill: parent
+        width: 1
+        height: 1
+        opacity: 0
         focus: true
+        echoMode: TextInput.Password
+        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+
+        onTextEdited: {
+            const typed = text;
+            text = "";
+            if (typed !== "")
+                Lock.type(typed);
+        }
 
         Keys.onPressed: event => {
             // the numpad with NumLock off still types its digits
@@ -122,8 +141,8 @@ Item {
                 Lock.erase(event.modifiers & Qt.ControlModifier);
             else if (event.key === Qt.Key_Escape)
                 Lock.erase(true);
-            else if (event.text !== "" && event.text.charCodeAt(0) >= 32)
-                Lock.type(event.text);
+            else if (!event.matches(StandardKey.Paste))
+                return;   // everything else is the text input's: letters, dead keys, compose
             event.accepted = true;
         }
     }
@@ -166,13 +185,13 @@ Item {
             color: Theme.accent
         }
 
-        // The password: one tick per character, centred on the marker, growing both ways.
+        // The password: one tick per character, centred on the marker, growing both ways (as many as fit on the line).
         Repeater {
-            model: surface.draining ? 0 : Lock.buffer.length
+            model: surface.draining ? 0 : surface.ticks(Lock.buffer.length)
 
             Rectangle {
                 required property int index
-                readonly property int count: Lock.buffer.length
+                readonly property int count: surface.ticks(Lock.buffer.length)
                 readonly property real gap: 12
 
                 x: surface.width / 2 + (index - (count - 1) / 2) * gap - 1
@@ -219,16 +238,15 @@ Item {
         }
     }
 
-    // How many ticks were there when the password was refused (the buffer is empty by then).
+    // How many ticks were there when the password was refused.
     QtObject {
         id: drained
         property int count: 0
     }
     Connections {
         target: Lock
-        function onBufferChanged() {
-            if (Lock.buffer !== "")
-                drained.count = Lock.buffer.length;
+        function onRefusedChanged() {
+            drained.count = surface.ticks(Lock.refusedLength);
         }
     }
     // drawn where they were first, then sent into the marker

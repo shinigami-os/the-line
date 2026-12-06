@@ -21,6 +21,11 @@ Singleton {
     property bool locked: false
     property string phase: ""
     property string buffer: ""
+    // Typed while PAM thinks about the password just sent (after a wrong one it waits about two seconds before it says
+    // so): kept, and it is the start of the next try.
+    property string queued: ""
+    readonly property int maxLength: 256
+    property int refusedLength: 0     // how long the refused password was, for the ticks to drain
     property string message: ""       // from PAM (howdy: "Identifying you…"), or after a failure
     property bool messageIsError: false
     property int failures: 0
@@ -32,11 +37,20 @@ Singleton {
 
     // Face / fingerprint. bioKinds: what the stack can try (["face"], ["fingerprint"], both), read from
     // session/the-line-pam; bioTries: runs this lock that tried it; the third is the last.
-    readonly property string pamDir: Quickshell.env("HOME") + "/.config/the-line/pam"
+    // The PAM services: the root-owned ones of install.sh (/etc/pam.d/the-line-lock, the-line-lock-bio), or, where those are
+    // missing, the fallback stacks session/the-line-pam writes in the user's folder (the same folder it writes to).
+    readonly property string pamDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/the-line/pam"
+    property bool systemStack: false
+    property bool probed: false      // session/the-line-pam has said which of the two it is
+    property int probeWaits: 0
+    readonly property string passwordService: systemStack ? "the-line-lock" : "the-line-password"
+    readonly property string bioService: systemStack ? "the-line-lock-bio" : "the-line"
     readonly property int bioMax: 3
     property var bioKinds: []
     property int bioTries: 0
     property bool restarting: false
+    property bool asked: false       // the run going now has asked for a response (a stack that fails before asking is broken)
+    property int troubles: 0         // PAM runs in a row that did not start, broke off, or failed without asking
     property bool bioRun: false      // the run going now tries it
     readonly property bool bioAvailable: bioKinds.length > 0
     property bool bioArmed: false    // asked for in this lock; off again at every lock
@@ -45,7 +59,7 @@ Singleton {
     readonly property bool bioSpent: bioOn && bioTries >= bioMax && !bioRun
     readonly property string bioName: bioKinds.join(" or ")
 
-    readonly property string stateDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line"
+    readonly property string stateDir: Quickshell.env("XDG_RUNTIME_DIR") + "/the-line"
     readonly property string marker: stateDir + "/locked"
     readonly property string captureDir: stateDir + "/lock-capture"
 
@@ -98,6 +112,7 @@ Singleton {
         bioArmed = false;
         waiting = false;
         phase = "locking";
+        queued = "";
         locked = true;
         Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && : > \"$2\"", "sh", stateDir, marker]);
         startPam.restart();
@@ -105,8 +120,39 @@ Singleton {
             testTimer.restart();
     }
 
+    // The compositor ended the lock without us asking (another locker holds the session, it refused ours): this is not
+    // locked any more, and must not go on thinking so (tiles folded, PAM asking, lock() doing nothing).
+    function compositorEnded() {
+        if (!locked)
+            return;
+        restarting = true;
+        if (pam.active)
+            pam.abort();
+        bioWatch.stop();
+        release.stop();
+        releaseLate.stop();
+        testTimer.stop();
+        startPam.stop();
+        locked = false;
+        phase = "";
+        buffer = "";
+        queued = "";
+        waiting = false;
+        pending = false;
+        UiState.unlocking = false;
+        Quickshell.execDetached(["rm", "-f", marker]);
+        LineState.alert("Lock ended", "the compositor ended the lock", Theme.error, 3);
+    }
+
     function type(text) {
-        if (phase === "unlocking" || waiting)
+        if (phase === "unlocking")
+            return;
+        if (waiting) {
+            if (!bioRun && buffer.length + queued.length < maxLength)
+                queued += text;
+            return;
+        }
+        if (buffer.length >= maxLength)
             return;
         buffer += text;
         if (messageIsError) {
@@ -116,8 +162,13 @@ Singleton {
     }
 
     function erase(all) {
-        if (phase === "unlocking" || waiting)
+        if (phase === "unlocking")
             return;
+        if (waiting) {
+            if (!bioRun)
+                queued = all ? "" : queued.slice(0, -1);
+            return;
+        }
         buffer = all ? "" : buffer.slice(0, -1);
     }
 
@@ -136,6 +187,7 @@ Singleton {
     // The way out (PAM said yes): the surfaces fill the line, then the curtain takes over (UnlockCurtain).
     function succeed() {
         waiting = false;
+        bioWatch.stop();
         phase = "unlocking";
         testTimer.stop();
         release.restart();
@@ -157,6 +209,7 @@ Singleton {
             root.locked = false;
             root.phase = "";
             root.buffer = "";
+            root.queued = "";
             Quickshell.execDetached(["rm", "-f", root.marker]);
         }
     }
@@ -174,13 +227,49 @@ Singleton {
     // The button on the lock screen (and Tab): face / fingerprint on or off, for this lock. The run that is going is ended
     // and a new one started with the other stack. Turning it on gives the three tries back.
     function toggleBiometrics() {
-        if (!bioAvailable || waiting || phase === "unlocking")
+        if (!bioAvailable || (waiting && !bioRun) || phase === "unlocking")
             return;
         bioArmed = !bioArmed;
         bioTries = 0;
         message = "";
         messageIsError = false;
         restart();
+    }
+
+    // PAM didn't start, broke off, or refused without asking anything (not a wrong password): try again, slower each time
+    // (a broken stack used to be asked 20 times a second, for ever), the password alone once the biometric stack is
+    // the likelier culprit, and ask session/the-line-pam again which services there are.
+    function pamTrouble() {
+        waiting = false;
+        troubles++;
+        if (bioRun && troubles >= 2)
+            bioTries = bioMax;
+        bioRun = false;
+        bioWatch.stop();
+        if (message === "" || !messageIsError)
+            message = "the password check isn't answering, trying again";
+        messageIsError = true;
+        probed = false;
+        probeWaits = 0;
+        probe();
+        if (locked) {
+            startPam.interval = Math.min(5000, 250 * (1 << Math.min(troubles, 5)));
+            startPam.restart();
+        }
+    }
+
+    // A face or a fingerprint that gets no answer (fprintd waits 30 s, howdy its own time): the password alone after 20 s.
+    Timer {
+        id: bioWatch
+        interval: 20000
+        onTriggered: {
+            if (!root.bioRun || !pam.active)
+                return;
+            root.bioTries = root.bioMax;
+            root.message = root.bioName + " · no answer · password only";
+            root.messageIsError = false;
+            root.restart();
+        }
     }
 
     function restart() {
@@ -201,16 +290,27 @@ Singleton {
             root.restarting = false;
             if (!root.locked || pam.active)
                 return;
+            // which services to ask isn't known until the script has answered (a lock after a crash starts at once)
+            if (!root.probed && root.probeWaits++ < 40) {
+                startPam.restart();
+                return;
+            }
             // the stack is picked here, once, not bound: counting this run must not change what it runs with
             const withBio = root.bioOn && root.bioTries < root.bioMax;
             root.bioRun = withBio;
-            pam.config = withBio ? "the-line" : "the-line-password";
+            pam.config = withBio ? root.bioService : root.passwordService;
             if (withBio) {
                 root.bioTries++;
                 root.message = root.bioName + " · try " + root.bioTries + " of " + root.bioMax;
                 root.messageIsError = false;
             }
+            root.asked = false;
             pam.start();
+            // a service that isn't there is not started, and says nothing
+            if (!pam.active)
+                root.pamTrouble();
+            else if (withBio)
+                bioWatch.restart();
         }
     }
 
@@ -224,12 +324,14 @@ Singleton {
     PamContext {
         id: pam
 
-        // the stacks of session/the-line-pam, in the user's own folder (set at each start, see startPam)
-        configDirectory: root.pamDir
+        // the system's services, or the fallback stacks of session/the-line-pam (the service is set at each start, see startPam)
+        configDirectory: root.systemStack ? "/etc/pam.d" : root.pamDir
         config: "the-line-password"
 
         onPamMessage: {
+            root.troubles = 0;
             if (responseRequired) {
+                root.asked = true;
                 // a password typed while howdy was still looking goes out now
                 if (root.waiting && root.buffer !== "")
                     respond(root.buffer);
@@ -241,13 +343,21 @@ Singleton {
         onCompleted: result => {
             if (root.restarting)
                 return;
+            bioWatch.stop();
             if (result === PamResult.Success) {
                 root.succeed();
                 return;
             }
+            if (!root.asked) {
+                root.pamTrouble();
+                return;
+            }
+            root.troubles = 0;
             root.waiting = false;
             root.failures++;
-            root.buffer = "";
+            root.refusedLength = root.buffer.length;
+            root.buffer = root.queued;
+            root.queued = "";
             root.bioRun = false;
             root.message = root.bioSpent ? "not this one · password only from here" : "not this one";
             root.messageIsError = true;
@@ -258,11 +368,8 @@ Singleton {
         onError: err => {
             if (root.restarting)
                 return;
-            root.waiting = false;
-            root.message = "something went wrong, try again";
-            root.messageIsError = true;
-            if (root.locked)
-                startPam.restart();
+            bioWatch.stop();
+            root.pamTrouble();
         }
     }
 
@@ -271,8 +378,8 @@ Singleton {
 
         property var screens: []
 
-        command: ["sh", "-c", "mkdir -p \"$1\" && rm -f \"$1\"/*; d=$1; shift; for o; do timeout -k 0.5 1 grim -t ppm -o \"$o\" \"$d/$o.ppm\" & done; wait",
-            "sh", root.captureDir].concat(screens)
+        command: ["sh", "-c", "mkdir -p -m 700 \"$1\" && : > \"$2\" && rm -f \"$1\"/*.ppm; d=$1; shift 2; for o; do timeout -k 0.5 1 grim -t ppm -o \"$o\" \"$d/$o.ppm\" & done; wait",
+            "sh", root.captureDir, root.marker].concat(screens)
         onExited: {
             // a capture that ends after the lock engaged without it (or after the unlock) must not lock again
             if (!root.pending)
@@ -294,7 +401,7 @@ Singleton {
         }
     }
 
-    // Writes the PAM stacks (session/the-line-pam) and reads what the biometric one can try: its `# the-line: face` lines.
+    // Asks session/the-line-pam which PAM services to use and what the biometric one can try (its `# the-line: face` lines).
     function probe() {
         if (!probeProc.running)
             probeProc.running = true;
@@ -308,14 +415,22 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const kinds = [];
+                let system = false;
                 for (const line of text.split("\n")) {
                     const m = line.match(/^#\s*the-line:\s*(\w+)/);
-                    if (m && kinds.indexOf(m[1]) < 0)
+                    if (!m)
+                        continue;
+                    if (m[1] === "system")
+                        system = true;
+                    else if (m[1] !== "legacy" && kinds.indexOf(m[1]) < 0)
                         kinds.push(m[1]);
                 }
                 root.bioKinds = kinds;
+                root.systemStack = system;
+                root.probed = true;
             }
         }
+        onExited: root.probed = true
     }
 
     // Locked when the shell went down: lock again at once (no capture: the screens show the old lock's frame).

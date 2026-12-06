@@ -8,6 +8,12 @@ import qs.services
 WlSessionLock {
     locked: Lock.locked
 
+    // The compositor can end the lock by itself; `locked` then goes false while the shell still thinks it is locked.
+    onLockStateChanged: {
+        if (!locked && Lock.locked && Lock.phase !== "unlocking")
+            Lock.compositorEnded();
+    }
+
     WlSessionLockSurface {
         id: lockSurface
         color: "black"
