@@ -64,11 +64,20 @@ Scope {
     onTargetChanged: scheduleStage()
 
 
+    // A wallpaper that never becomes ready (a video that stalls, a file that can't be read) must not hold the line and the
+    // welcome cover back for ever: after a few seconds the screen goes on without it.
+    property bool wallpaperLate: false
+    Timer {
+        running: !root.wallpaperLate
+        interval: 4000
+        onTriggered: root.wallpaperLate = true
+    }
+
     // Intro: a moment after this screen's wallpaper is shown (or right away without one).
     Timer {
         id: introTimer
         interval: 700
-        running: !root.introDone && !Welcome.holdWallpaper && (Config.wallpaperFor(root.screenName) === "" || (wallpaper.item?.ready ?? false))
+        running: !root.introDone && !Welcome.holdWallpaper && (Config.wallpaperFor(root.screenName) === "" || (wallpaper.item?.ready ?? false) || root.wallpaperLate)
         onTriggered: root.introDone = true
     }
 
@@ -295,7 +304,7 @@ Scope {
                 anchors.fill: parent
                 z: root.storyScreen || Welcome.finale ? -1 : 1000
                 visible: root.storyHere || opacity > 0
-                lifted: !Welcome.checking && (!Welcome.active || (Welcome.finale && (Config.wallpaperFor(root.screenName) === "" || (wallpaper.item?.ready ?? false))))
+                lifted: !Welcome.checking && (!Welcome.active || (Welcome.finale && (Config.wallpaperFor(root.screenName) === "" || (wallpaper.item?.ready ?? false) || root.wallpaperLate)))
             }
 
             // (a specific handler runs before the generic one below and would swallow Esc: the story gets it first)
