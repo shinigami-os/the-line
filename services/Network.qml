@@ -157,7 +157,7 @@ Singleton {
 
     Process {
         id: radio
-        command: ["nmcli", "radio", "wifi"]
+        command: ["env", "LC_ALL=C", "nmcli", "radio", "wifi"]
         stdout: StdioCollector {
             onStreamFinished: root.wifiEnabled = text.trim() === "enabled"
         }
@@ -165,7 +165,7 @@ Singleton {
 
     Process {
         id: active
-        command: ["nmcli", "-t", "-f", "ACTIVE,SIGNAL,SSID", "dev", "wifi", "list", "--rescan", "no"]
+        command: ["env", "LC_ALL=C", "nmcli", "-t", "-f", "ACTIVE,SIGNAL,SSID", "dev", "wifi", "list", "--rescan", "no"]
         stdout: StdioCollector {
             onStreamFinished: {
                 // yes:72:MATRIXBOX (colons inside the SSID are escaped as \:)

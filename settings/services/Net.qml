@@ -113,7 +113,7 @@ Singleton {
 
     Process {
         id: radio
-        command: ["nmcli", "radio", "wifi"]
+        command: ["env", "LC_ALL=C", "nmcli", "radio", "wifi"]
         stdout: StdioCollector {
             onStreamFinished: root.wifiEnabled = text.trim() === "enabled"
         }
@@ -151,7 +151,7 @@ Singleton {
 
     Process {
         id: devices
-        command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "dev"]
+        command: ["env", "LC_ALL=C", "nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "dev"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const eth = text.split("\n").map(l => root.fields(l)).find(f => f[0] === "ethernet");
