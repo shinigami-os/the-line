@@ -142,6 +142,8 @@ Scope {
         scheduleStage();
         LineState.setWithdrawn(screenName, stage >= 3);
     }
+    // (a screen unplugged while its line was withdrawn: its name would delay every pulse by a moment, for ever)
+    Component.onDestruction: LineState.setWithdrawn(screenName, false)
     onLineEventChanged: if (!lineEvent && stage >= 3) peekLinger.restart()
 
     Timer {

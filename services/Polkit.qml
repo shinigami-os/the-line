@@ -23,6 +23,17 @@ Singleton {
             Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + window + "\" })");
     }
 
+    // The screen the dialog is on was unplugged: it moves to one that is there (it would stay on a screen nobody sees).
+    Connections {
+        target: Quickshell
+
+        function onScreensChanged() {
+            const names = Quickshell.screens.map(s => s.name);
+            if (root.active && !names.includes(root.screen))
+                root.screen = names[0] ?? "";
+        }
+    }
+
     function submit(text) {
         failed = false;
         flow?.submit(text);

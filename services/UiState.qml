@@ -38,6 +38,22 @@ Singleton {
     // The launcher's search text (one launcher is open at a time).
     property string launcherQuery: ""
 
+    // A screen unplugged: nothing may stay open on it (a panel on a vanished screen made every later notification count as
+    // read, and never toast).
+    Connections {
+        target: Quickshell
+
+        function onScreensChanged() {
+            const names = Quickshell.screens.map(s => s.name);
+            for (const key of ["clipScreen", "emojiScreen", "appsScreen", "wallScreen", "powerScreen", "sheetScreen"]) {
+                if (root[key] !== "" && !names.includes(root[key]))
+                    root[key] = "";
+            }
+            if (root.openScreen !== "" && !names.includes(root.openScreen))
+                root.close();
+        }
+    }
+
     function isOpen(screenName, panel) {
         return openPanel === panel && openScreen === screenName;
     }
