@@ -33,6 +33,7 @@ Tile {
 
     // The view quick settings is showing: "" the toggles, "wifi" or "bt" the connections (right-click on the toggle).
     property string sub: ""
+    property int powerHover: -1   // the cell of the power row under the pointer
 
     // Which panel is open on this screen: "tr" quick settings, "tp" performance.
     readonly property string kind: UiState.isOpen(screenName, "tr") ? "tr" : (UiState.isOpen(screenName, "tp") ? "tp" : "")
@@ -404,7 +405,7 @@ Tile {
                 }
             }
 
-            // Power lives here and nowhere else.
+            // Lock is a tap; logging out, restarting and powering off are held, like in the power menu (Super+Alt+Delete).
             PanelItem {
                 order: 5
                 shown: tile.open && tile.kind === "tr"
@@ -438,6 +439,9 @@ Tile {
                                 height: parent.height
                                 color: cellHover.hovered ? Theme.surface2 : "transparent"
 
+                                readonly property bool held: cell.index > 0
+                                property real fill: 0   // 0..1, while a held action is being held
+
                                 Behavior on color {
                                     ColorAnimation { duration: Anim.hover }
                                 }
@@ -447,6 +451,12 @@ Tile {
                                     width: 1
                                     height: parent.height
                                     color: Theme.border
+                                }
+                                Rectangle {
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width * cell.fill
+                                    height: 2
+                                    color: cell.modelData.danger ? Theme.error : Theme.accent
                                 }
                                 Text {
                                     anchors.centerIn: parent
@@ -458,9 +468,47 @@ Tile {
                                 }
                                 HoverHandler {
                                     id: cellHover
+                                    onHoveredChanged: {
+                                        if (hovered)
+                                            tile.powerHover = cell.index;
+                                        else if (tile.powerHover === cell.index)
+                                            tile.powerHover = -1;
+                                    }
+                                }
+                                NumberAnimation {
+                                    id: fillUp
+                                    target: cell
+                                    property: "fill"
+                                    to: 1
+                                    easing.type: Easing.Linear
+                                    onFinished: {
+                                        cell.fill = 0;
+                                        [Power.lock, Power.logout, Power.restart, Power.poweroff][cell.index]();
+                                    }
+                                }
+                                NumberAnimation {
+                                    id: drain
+                                    target: cell
+                                    property: "fill"
+                                    to: 0
+                                    duration: Anim.base
+                                    easing.type: Anim.easing
                                 }
                                 TapHandler {
-                                    onTapped: [Power.lock, Power.logout, Power.restart, Power.poweroff][cell.index]()
+                                    gesturePolicy: TapHandler.WithinBounds
+                                    onTapped: if (!cell.held) Power.lock()
+                                    onPressedChanged: {
+                                        if (!cell.held)
+                                            return;
+                                        if (pressed) {
+                                            drain.stop();
+                                            fillUp.duration = Math.max(1, Math.round(Geometry.confirmHoldMs * (1 - cell.fill)));
+                                            fillUp.restart();
+                                        } else if (fillUp.running) {
+                                            fillUp.stop();
+                                            drain.restart();
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -485,7 +533,7 @@ Tile {
                 Text {
                     anchors.right: parent.right
                     anchors.rightMargin: 4
-                    text: "Super A"
+                    text: tile.powerHover > 0 ? "hold to confirm" : "Super A"
                     font.family: Theme.fontMono
                     font.pixelSize: 11
                     color: Theme.muted
