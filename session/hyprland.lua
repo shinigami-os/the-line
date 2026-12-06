@@ -207,8 +207,48 @@ function the_line_spread_workspaces()
     end
 end
 
-hl.on("monitor.added", the_line_spread_workspaces)
-hl.on("monitor.removed", the_line_spread_workspaces)
+-- A screen plugged in or out afterwards: only the new one is dealt with (the first workspace nobody is showing), and the
+-- focus goes back to where it was. Sharing everything out again at each hotplug put every screen back on its first
+-- workspace and took the keyboard away from the window you were typing in.
+local known_monitors = {}
+for _, m in ipairs(hl.get_monitors()) do
+    known_monitors[m.name] = true
+end
+
+function the_line_monitor_changed()
+    local focused = hl.get_active_monitor()
+    local present, shown = {}, {}
+    for _, m in ipairs(hl.get_monitors()) do
+        present[m.name] = true
+        if m.active_workspace then
+            shown[m.active_workspace.id] = true
+        end
+    end
+    for name in pairs(known_monitors) do
+        if not present[name] then
+            known_monitors[name] = nil
+        end
+    end
+    for _, m in ipairs(hl.get_monitors()) do
+        if not known_monitors[m.name] then
+            known_monitors[m.name] = true
+            local ws = 1
+            while shown[ws] and ws < 10 do
+                ws = ws + 1
+            end
+            shown[ws] = true
+            hl.workspace_rule({ workspace = tostring(ws), monitor = m.name, default = true })
+            hl.dispatch(hl.dsp.focus({ monitor = m.name }))
+            hl.dispatch(hl.dsp.focus({ workspace = ws }))
+        end
+    end
+    if focused then
+        hl.dispatch(hl.dsp.focus({ monitor = focused.name }))
+    end
+end
+
+hl.on("monitor.added", the_line_monitor_changed)
+hl.on("monitor.removed", the_line_monitor_changed)
 
 ------------- Startup -------------
 
