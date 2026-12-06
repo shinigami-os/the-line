@@ -84,6 +84,7 @@ CenterDialog {
                         required property var modelData
                         required property int index
 
+                        textFormat: Text.PlainText
                         text: modelData.name
                         font.family: Theme.fontUi
                         font.pixelSize: 13
@@ -183,6 +184,7 @@ CenterDialog {
                                     spacing: 6
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         text: group.modelData.group.toUpperCase()
                                         font.family: Theme.fontUi
                                         font.pixelSize: 10
@@ -238,6 +240,7 @@ CenterDialog {
                                                                 Text {
                                                                     id: capText
                                                                     anchors.centerIn: parent
+                                                                    textFormat: Text.PlainText
                                                                     text: parent.modelData
                                                                     font.family: Theme.fontMono
                                                                     font.pixelSize: 10
@@ -252,6 +255,7 @@ CenterDialog {
                                             Text {
                                                 id: desc
                                                 width: Math.max(40, row.width - keyCol.implicitWidth - 20)
+                                                textFormat: Text.PlainText
                                                 text: row.modelData.text
                                                 wrapMode: Text.Wrap
                                                 font.family: Theme.fontUi

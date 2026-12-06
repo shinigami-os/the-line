@@ -109,6 +109,7 @@ Item {
                 required property var modelData
                 readonly property bool chosen: modelData.hz === modes.hz
 
+                textFormat: Text.PlainText
                 text: Number(modelData.hz).toFixed(Number(modelData.hz) % 1 ? 2 : 0) + " Hz"
                 font.family: Theme.fontMono
                 font.pixelSize: 11

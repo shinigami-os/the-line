@@ -106,6 +106,7 @@ Variants {
                         width: parent.width - 72
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText
                         text: win.captionText
                         font.family: Theme.fontUi
                         font.pixelSize: 30
@@ -151,6 +152,7 @@ Variants {
                             Text {
                                 id: capLabel
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: cap.modelData
                                 font.family: Theme.fontMono
                                 font.pixelSize: 17

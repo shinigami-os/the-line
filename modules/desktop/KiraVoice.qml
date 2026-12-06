@@ -69,6 +69,7 @@ Item {
     Text {
         id: lineMeasure
         visible: false
+        textFormat: Text.PlainText
         text: voice.decode ? voice.text : ""
         font: quote.font
     }
@@ -79,6 +80,7 @@ Item {
 
         Text {
             id: quote
+            textFormat: Text.PlainText
             text: voice.drawn
             font.family: Theme.fontUi
             font.pixelSize: 22

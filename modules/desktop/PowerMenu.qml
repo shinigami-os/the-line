@@ -179,6 +179,7 @@ CenterDialog {
             }
             Text {
                 anchors.right: parent.right
+                textFormat: Text.PlainText
                 text: Session.user + "@" + Session.host.toLowerCase() + " · up " + SystemStats.formatUptime(SystemStats.uptime)
                 font.family: Theme.fontMono
                 font.pixelSize: 10
@@ -246,6 +247,7 @@ CenterDialog {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: menu.lineY - 44 - 32
+                    textFormat: Text.PlainText
                     text: action.modelData.name
                     font.family: Theme.fontUi
                     font.pixelSize: 15
@@ -269,6 +271,7 @@ CenterDialog {
                     Text {
                         id: keyText
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: action.modelData.key
                         font.family: Theme.fontMono
                         font.pixelSize: 11
@@ -301,6 +304,7 @@ CenterDialog {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: menu.confirmed ? "" : "hold to confirm · ← → choose · Esc cancel"
                 font.family: Theme.fontMono
                 font.pixelSize: 10

@@ -37,6 +37,7 @@ CenterDialog {
             }
             Text {
                 anchors.right: parent.right
+                textFormat: Text.PlainText
                 text: Polkit.flow?.actionId ?? ""
                 width: Math.min(implicitWidth, parent.width - 140)
                 elide: Text.ElideLeft
@@ -54,6 +55,7 @@ CenterDialog {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: Polkit.flow?.message ?? ""
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
@@ -116,6 +118,7 @@ CenterDialog {
                     Text {
                         visible: password.text === ""
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: (Polkit.flow?.inputPrompt ?? "Password").replace(/:\s*$/, "")
                         font.family: Theme.fontUi
                         font.pixelSize: 14
@@ -134,6 +137,7 @@ CenterDialog {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: Polkit.failed ? "Wrong password. Try again." : (Polkit.flow?.supplementaryMessage ?? "")
                 width: parent.width - buttons.width - 12
                 elide: Text.ElideRight
@@ -173,6 +177,7 @@ CenterDialog {
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
                                 text: button.modelData.label
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
@@ -181,6 +186,7 @@ CenterDialog {
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
                                 text: button.modelData.key
                                 font.family: Theme.fontMono
                                 font.pixelSize: 11

@@ -56,6 +56,7 @@ CenterDialog {
             }
             Text {
                 anchors.right: parent.right
+                textFormat: Text.PlainText
                 text: dialog.shown[dialog.selected]?.name ?? ""
                 width: Math.min(implicitWidth, parent.width - 80)
                 elide: Text.ElideRight
@@ -117,6 +118,7 @@ CenterDialog {
 
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: emoji.modelData.char
                         font.family: "Twemoji"
                         font.pixelSize: 24

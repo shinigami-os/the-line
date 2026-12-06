@@ -39,6 +39,7 @@ Item {
         visible: !edit.editing
         x: 12
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: Registry.valueText(edit.setting) + (edit.active ? "      ↵ change" : "")
         font.family: Theme.fontMono
         font.pixelSize: 12

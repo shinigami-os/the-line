@@ -250,6 +250,7 @@ Tile {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         // easter egg: a triple click on the active one writes them all in 4-bit binary (Eggs)
+                        textFormat: Text.PlainText
                         text: Eggs.binaryWorkspaces ? cell.n.toString(2).padStart(4, "0") : cell.n % 10
                         font.family: Eggs.binaryWorkspaces ? Theme.fontMono : Theme.fontUi
                         font.pixelSize: Eggs.binaryWorkspaces ? 7 : 12
@@ -283,6 +284,7 @@ Tile {
 
             Text {
                 id: appText
+                textFormat: Text.PlainText
                 text: tile.appName
                 font.family: Theme.fontUi
                 font.pixelSize: 12
@@ -293,6 +295,7 @@ Tile {
             }
             Text {
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: tile.detail
                 font.family: Theme.fontMono
                 font.pixelSize: 10
@@ -316,6 +319,7 @@ Tile {
             anchors.right: parent.right
             anchors.rightMargin: 13
             y: 22
+            textFormat: Text.PlainText
             text: Session.user + "@" + Session.host.toLowerCase()
             font.family: Theme.fontMono
             font.pixelSize: 10
@@ -425,6 +429,7 @@ Tile {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: tile.open && Media.artist !== "" ? Media.title + "  ·  " + Media.artist : Media.title
                 elide: Text.ElideRight
                 font.family: Theme.fontUi
@@ -433,6 +438,7 @@ Tile {
                 color: Theme.text
             }
             Text {
+                textFormat: Text.PlainText
                 text: Media.format(Media.position) + " / " + Media.format(Media.length)
                 font.family: Theme.fontMono
                 font.pixelSize: 10
@@ -662,6 +668,7 @@ Tile {
                         Text {
                             required property string modelData
 
+                            textFormat: Text.PlainText
                             text: modelData
                             font.family: Theme.fontMono
                             font.pixelSize: 11

@@ -306,6 +306,7 @@ Item {
                     readonly property real r: dial.radius - dial.labelInset * greeter.s
                     x: greeter.cx + r * Math.cos(tick.rad) - width / 2
                     y: greeter.cy + r * Math.sin(tick.rad) - height / 2
+                    textFormat: Text.PlainText
                     text: String(tick.index).padStart(2, "0")
                     rotation: tick.deg
                     antialiasing: true
@@ -488,6 +489,7 @@ Item {
             id: hour
             x: (greeter.cx + greeter.minR) / 2 - width / 2
             y: greeter.cy - height + 10 * greeter.s
+            textFormat: Text.PlainText
             text: Qt.formatTime(Time.now, "HH")
             font.family: Theme.fontUi
             font.pixelSize: 112 * greeter.s
@@ -500,6 +502,7 @@ Item {
             id: dayName
             x: greeter.cx + greeter.secR + 72 * greeter.s
             y: greeter.cy - height - 10 * greeter.s
+            textFormat: Text.PlainText
             text: Qt.formatDate(Time.now, "dddd").toUpperCase()
             font.family: Theme.fontUi
             font.pixelSize: 20 * greeter.s
@@ -510,6 +513,7 @@ Item {
         Text {
             x: dayName.x
             y: greeter.cy + 12 * greeter.s
+            textFormat: Text.PlainText
             text: Qt.formatDate(Time.now, "dd MMM yyyy").toLowerCase()
             font.family: Theme.fontMono
             font.pixelSize: 12 * greeter.s
@@ -523,6 +527,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: greeter.width - greeter.rightX - 7 - greeter.shake
             y: greeter.cy - height - 12 * greeter.s
+            textFormat: Text.PlainText
             text: (Login.user?.realName ?? "").toUpperCase()
             font.family: Theme.fontUi
             font.pixelSize: 17 * greeter.s
@@ -544,6 +549,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: greeter.width - greeter.rightX - 7
             y: greeter.cy + 30 * greeter.s
+            textFormat: Text.PlainText
             text: Login.message !== "" ? Login.message.toLowerCase()
                 : Login.phase === "checking" ? "checking…"
                 : greeter.buffer === "" ? (Login.testing ? "test mode: the password is test, esc leaves"
@@ -584,6 +590,7 @@ Item {
             Text {
                 visible: text !== ""
                 readonly property string layout: Quickshell.env("XKB_DEFAULT_LAYOUT") ?? ""
+                textFormat: Text.PlainText
                 text: layout === "" ? "" : layout + (Quickshell.env("XKB_DEFAULT_VARIANT") ? " · " + Quickshell.env("XKB_DEFAULT_VARIANT") : "")
                 font.family: Theme.fontMono
                 font.pixelSize: 11 * greeter.s

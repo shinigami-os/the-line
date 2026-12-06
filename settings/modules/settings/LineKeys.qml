@@ -105,6 +105,7 @@ Item {
                     x: 12
                     verticalAlignment: Text.AlignBottom
                     bottomPadding: 6
+                    textFormat: Text.PlainText
                     text: entry.modelData.group.toUpperCase()
                     font.family: Theme.fontUi
                     font.pixelSize: 9
@@ -133,6 +134,7 @@ Item {
                         Text {
                             visible: entry.listeningHere
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: Binds.error !== "" ? Binds.error : "press the new keys · Esc cancels"
                             font.family: Theme.fontMono
                             font.pixelSize: 10

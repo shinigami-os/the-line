@@ -87,6 +87,7 @@ Item {
         visible: bt.devices.length === 0
         x: 4
         y: head.height + 16
+        textFormat: Text.PlainText
         text: !bt.adapter ? "No Bluetooth adapter" : !bt.enabled ? "Bluetooth is off" : "Looking for devices…"
         font.family: Theme.fontMono
         font.pixelSize: 11

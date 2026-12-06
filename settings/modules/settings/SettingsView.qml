@@ -345,6 +345,7 @@ Item {
                 anchors.right: parent.left
                 anchors.rightMargin: -(view.spineX - 10)
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: String(tick.index + 1).padStart(2, "0")
                 font.family: Theme.fontMono
                 font.pixelSize: 10
@@ -361,6 +362,7 @@ Item {
                 id: name
                 x: view.spineX + 16
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: tick.modelData.name
                 font.family: Theme.fontUi
                 font.pixelSize: 13
@@ -408,6 +410,7 @@ Item {
     Text {
         id: shownName
         visible: false
+        textFormat: Text.PlainText
         text: view.shown >= 0 ? Registry.sections[view.shown].name : ""
         font.family: Theme.fontUi
         font.pixelSize: 13
@@ -507,6 +510,7 @@ Item {
 
                 Text {
                     id: title
+                    textFormat: Text.PlainText
                     text: page.sec.name
                     font.family: Theme.fontUi
                     font.pixelSize: 24
@@ -517,6 +521,7 @@ Item {
                     anchors.left: title.right
                     anchors.leftMargin: 12
                     anchors.baseline: title.baseline
+                    textFormat: Text.PlainText
                     text: String(view.shown + 1).padStart(2, "0")
                     font.family: Theme.fontMono
                     font.pixelSize: 11
@@ -530,6 +535,7 @@ Item {
                 visible: here && (Sys.busy !== "" || Sys.error !== "")
                 x: 28
                 y: 60
+                textFormat: Text.PlainText
                 text: Sys.busy !== "" ? Sys.busy : Sys.error
                 font.family: Theme.fontMono
                 font.pixelSize: 11
@@ -544,6 +550,7 @@ Item {
                 spacing: 18
 
                 Text {
+                    textFormat: Text.PlainText
                     text: Displays.error !== "" ? Displays.error : Displays.pending ? "Keep these settings? Going back in " + Displays.countdown + " s"
                         : "Not applied yet: the screens change on Apply (or Esc)"
                     font.family: Theme.fontMono
@@ -686,6 +693,7 @@ Item {
                                 visible: entry.isGroup
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 8
+                                textFormat: Text.PlainText
                                 text: (entry.modelData.group ?? "").toUpperCase()
                                 font.family: Theme.fontUi
                                 font.pixelSize: 10
@@ -747,6 +755,7 @@ Item {
                 height: 20
 
                 Text {
+                    textFormat: Text.PlainText
                     text: view.results.length > 0 ? "RESULTS" : "NOTHING MATCHES"
                     font.family: Theme.fontUi
                     font.pixelSize: 10
@@ -819,6 +828,7 @@ Item {
                             anchors.left: resultLabel.right
                             anchors.leftMargin: 14
                             anchors.baseline: resultLabel.baseline
+                            textFormat: Text.PlainText
                             text: result.modelData.where
                             font.family: Theme.fontUi
                             font.pixelSize: 12
@@ -829,6 +839,7 @@ Item {
                             anchors.right: parent.right
                             anchors.rightMargin: 18
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: result.modelData.kind === "setting" ? Registry.valueText(result.modelData.setting) : "›"
                             font.family: Theme.fontMono
                             font.pixelSize: 11
@@ -923,12 +934,14 @@ Item {
                         spacing: 8
 
                         Text {
+                            textFormat: Text.PlainText
                             text: choice.modelData.keys
                             font.family: Theme.fontMono
                             font.pixelSize: 11
                             color: Theme.muted
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: choice.modelData.text
                             font.family: Theme.fontUi
                             font.pixelSize: 12
@@ -1041,6 +1054,7 @@ Item {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: "Going back to the previous ones in " + Math.max(0, Displays.countdown) + " s"
                 font.family: Theme.fontMono
                 font.pixelSize: 12
@@ -1071,6 +1085,7 @@ Item {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: answer.modelData.text
                             font.family: Theme.fontUi
                             font.pixelSize: 15

@@ -96,6 +96,7 @@ Item {
                 Text {
                     id: label
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: (chip.modelData === "" ? "Every screen" : chip.modelData)
                         + (chip.modelData !== "" && chip.modelData === Config.primaryScreen ? " · primary" : "")
                         + (chip.own ? " ·  own" : "")
@@ -213,6 +214,7 @@ Item {
     // The file under the cursor.
     Text {
         y: picker.gridY + grid.implicitHeight + 10
+        textFormat: Text.PlainText
         text: picker.files.length === 0 ? "No wallpaper found" : picker.files[picker.cursor].replace(Quickshell.env("HOME"), "~")
         font.family: Theme.fontMono
         font.pixelSize: 10

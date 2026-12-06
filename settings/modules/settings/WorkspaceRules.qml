@@ -146,6 +146,7 @@ Item {
                     id: appName
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: line.modelData.name ?? line.modelData.class
                     font.family: Theme.fontUi
                     font.pixelSize: 13
@@ -156,6 +157,7 @@ Item {
                     anchors.left: appName.right
                     anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: line.modelData.class
                     font.family: Theme.fontMono
                     font.pixelSize: 10
@@ -183,6 +185,7 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: String((cell.index + 1) % 10)
                                 font.family: Theme.fontMono
                                 font.pixelSize: 11
@@ -244,6 +247,7 @@ Item {
             Text {
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: rules.list.length === 0 ? "+ add an app   (none yet: every app opens where you are)" : "+ add an app"
                 font.family: Theme.fontMono
                 font.pixelSize: 11
@@ -306,6 +310,7 @@ Item {
                     id: matchName
                     x: 12
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: match.modelData.name
                     font.family: Theme.fontUi
                     font.pixelSize: 13
@@ -316,6 +321,7 @@ Item {
                     anchors.left: matchName.right
                     anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: match.modelData.class + (match.modelData.detail ? "  ·  " + match.modelData.detail : "")
                     font.family: Theme.fontMono
                     font.pixelSize: 10

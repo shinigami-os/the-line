@@ -244,6 +244,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: surface.lineY - height - 22 + (shown ? 0 : 10)
         readonly property bool shown: surface.settled && !surface.unlocking
+        textFormat: Text.PlainText
         text: Qt.formatTime(Time.now, "HH:mm")
         font.family: Theme.fontUi
         font.pixelSize: 112
@@ -278,6 +279,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: Session.user + "  ·  " + Qt.formatDate(Time.now, "dddd d MMMM").toLowerCase()
             font.family: Theme.fontMono
             font.pixelSize: 12
@@ -285,6 +287,7 @@ Item {
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: Lock.message !== "" ? Lock.message.toLowerCase() : Lock.testSeconds > 0 ? "test lock · opens by itself" : ""
             font.family: Theme.fontMono
             font.pixelSize: 11
@@ -310,6 +313,7 @@ Item {
             Text {
                 id: bioText
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: Lock.bioName + "  ·  " + bio.state + "   tab"
                 font.family: Theme.fontMono
                 font.pixelSize: 11

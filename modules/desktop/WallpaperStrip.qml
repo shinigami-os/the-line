@@ -213,6 +213,7 @@ Item {
                         Text {
                             id: chipText
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: (chip.modelData === "" ? "Every screen" : chip.modelData)
                                 + (chip.modelData === strip.screenName ? " · here" : "")
                                 + (chip.modelData !== "" && Config.wallpapers?.[chip.modelData] !== undefined ? " · own" : "")
@@ -244,6 +245,7 @@ Item {
             Text {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: "←→ pick" + (strip.lanes.length > 1 ? "   ↑↓ pictures / moving" : "") + (strip.screens.length > 2 ? "   Tab screen" : "")
                     + "   ↵ set   Esc leave"
                 font.family: Theme.fontMono
@@ -276,6 +278,7 @@ Item {
                 Text {
                     x: 32
                     y: laneItem.y0 - 20
+                    textFormat: Text.PlainText
                     text: laneItem.modelData.name.toUpperCase() + "  ·  " + laneItem.modelData.files.length
                     font.family: Theme.fontUi
                     font.pixelSize: 10
@@ -450,7 +453,7 @@ Item {
             elide: Text.ElideMiddle
             textFormat: Text.StyledText
             text: strip.lanes.length === 0 ? "No wallpaper found in ~/Pictures/Wallpapers"
-                : strip.picked.split("/").pop() + (strip.picked === strip.inUse ? "<font color=\"" + Theme.muted + "\">  ·  in use</font>" : "")
+                : Rich.safe(strip.picked.split("/").pop()) + (strip.picked === strip.inUse ? "<font color=\"" + Theme.muted + "\">  ·  in use</font>" : "")
                     + "<font color=\"" + Theme.muted + "\">  ·  " + (strip.cursor + 1) + " / " + strip.files.length + "</font>"
             font.family: Theme.fontMono
             font.pixelSize: 11

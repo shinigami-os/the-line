@@ -35,6 +35,7 @@ Column {
             anchors.right: parent.right
             anchors.rightMargin: 4
             y: 4
+            textFormat: Text.PlainText
             text: "load " + SystemStats.load
             font.family: Theme.fontMono
             font.pixelSize: 11
@@ -58,6 +59,7 @@ Column {
         Text {
             anchors.right: parent.right
             anchors.rightMargin: 4
+            textFormat: Text.PlainText
             text: Math.round(SystemStats.cpu * 100) + "%"
             font.family: Theme.fontMono
             font.pixelSize: 12
@@ -149,6 +151,7 @@ Column {
             Text {
                 x: 4
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: mem.modelData
                 font.family: Theme.fontUi
                 font.pixelSize: 12
@@ -173,6 +176,7 @@ Column {
                 anchors.right: parent.right
                 anchors.rightMargin: 4
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: mem.total > 0 ? SystemStats.formatKiB(mem.used) + " / " + SystemStats.formatKiB(mem.total) : "none"
                 font.family: Theme.fontMono
                 font.pixelSize: 11
@@ -221,6 +225,7 @@ Column {
                     Text {
                         width: 54
                         leftPadding: 4
+                        textFormat: Text.PlainText
                         text: group.modelData.name
                         font.family: Theme.fontUi
                         font.pixelSize: 12
@@ -244,6 +249,7 @@ Column {
                                 Text {
                                     width: parent.width - 34
                                     anchors.verticalCenter: parent.verticalCenter
+                                    textFormat: Text.PlainText
                                     text: cell.modelData.label
                                     elide: Text.ElideRight
                                     font.family: Theme.fontUi
@@ -254,6 +260,7 @@ Column {
                                     anchors.right: parent.right
                                     anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
+                                    textFormat: Text.PlainText
                                     text: cell.modelData.c + "°"
                                     font.family: Theme.fontMono
                                     font.pixelSize: 11
@@ -297,6 +304,7 @@ Column {
                         x: 4
                         width: parent.width - 150
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: proc.modelData.name
                         elide: Text.ElideRight
                         font.family: Theme.fontUi
@@ -309,6 +317,7 @@ Column {
                         width: 50
                         horizontalAlignment: Text.AlignRight
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: proc.modelData.cpu.toFixed(1) + "%"
                         font.family: Theme.fontMono
                         font.pixelSize: 11
@@ -320,6 +329,7 @@ Column {
                         width: 80
                         horizontalAlignment: Text.AlignRight
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: SystemStats.formatKiB(proc.modelData.mem)
                         font.family: Theme.fontMono
                         font.pixelSize: 11
@@ -339,6 +349,7 @@ Column {
 
         Text {
             x: 4
+            textFormat: Text.PlainText
             text: "up " + SystemStats.formatUptime(SystemStats.uptime)
             font.family: Theme.fontMono
             font.pixelSize: 11
@@ -347,6 +358,7 @@ Column {
         Text {
             anchors.right: parent.right
             anchors.rightMargin: 4
+            textFormat: Text.PlainText
             text: SystemStats.cores.length + " cores"
             font.family: Theme.fontMono
             font.pixelSize: 11

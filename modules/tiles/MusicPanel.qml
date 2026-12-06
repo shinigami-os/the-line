@@ -45,6 +45,7 @@ Column {
             id: labelText
             visible: button.label !== ""
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: button.label
             font.family: Theme.fontMono
             font.pixelSize: 11
@@ -137,6 +138,7 @@ Column {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: Media.title
                 elide: Text.ElideRight
                 font.family: Theme.fontUi
@@ -147,6 +149,7 @@ Column {
             Text {
                 width: parent.width
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: Media.artist
                 elide: Text.ElideRight
                 font.family: Theme.fontUi
@@ -157,6 +160,7 @@ Column {
             Text {
                 width: parent.width
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: Media.album
                 elide: Text.ElideRight
                 font.family: Theme.fontUi
@@ -233,6 +237,7 @@ Column {
                 Text {
                     visible: tick.minute && tick.x + implicitWidth < rulerItem.rulerW - 4
                     y: 10
+                    textFormat: Text.PlainText
                     text: (tick.index / 4) + ":00"
                     font.family: Theme.fontMono
                     font.pixelSize: 10
@@ -266,6 +271,7 @@ Column {
         Text {
             x: rulerItem.rulerW + 8
             y: 0
+            textFormat: Text.PlainText
             text: Media.format(Media.length)
             font.family: Theme.fontMono
             font.pixelSize: 10
@@ -392,7 +398,7 @@ Column {
                     required property var modelData
 
                     textFormat: Text.StyledText
-                    text: (modelData.identity ?? "player").toLowerCase()
+                    text: Rich.safe((modelData.identity ?? "player").toLowerCase())
                         + "<font color=\"" + Theme.muted + "\"> · " + (modelData.isPlaying ? "playing" : "paused") + "</font>"
                     font.family: Theme.fontMono
                     font.pixelSize: 11

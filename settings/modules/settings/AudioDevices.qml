@@ -42,6 +42,7 @@ Item {
         visible: devices.list.length === 0
         x: 12
         y: 9
+        textFormat: Text.PlainText
         text: devices.output ? "No output found" : "No microphone found"
         font.family: Theme.fontMono
         font.pixelSize: 11

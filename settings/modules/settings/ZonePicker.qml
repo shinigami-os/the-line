@@ -52,6 +52,7 @@ Item {
         visible: !zones.searching
         x: 12
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: Sys.timezone.replace(/_/g, " ") + "      " + Qt.formatTime(Time.now, "HH:mm") + (zones.active ? "      ↵ change" : "")
         font.family: Theme.fontMono
         font.pixelSize: 12

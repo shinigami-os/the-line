@@ -43,6 +43,7 @@ Item {
                         x: 12
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 6
+                        textFormat: Text.PlainText
                         text: (disk.modelData.model || disk.modelData.name) + (disk.modelData.removable ? "   removable" : "")
                         font.family: Theme.fontUi
                         font.pixelSize: 13
@@ -54,6 +55,7 @@ Item {
                         anchors.rightMargin: 10
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 6
+                        textFormat: Text.PlainText
                         text: disk.modelData.name + "   " + Disks.size(disk.modelData.size)
                         font.family: Theme.fontMono
                         font.pixelSize: 10
@@ -78,6 +80,7 @@ Item {
                             id: partName
                             x: 24
                             y: 4
+                            textFormat: Text.PlainText
                             text: part.modelData.name + (part.modelData.label ? "  " + part.modelData.label : "")
                             font.family: Theme.fontMono
                             font.pixelSize: 11
@@ -88,6 +91,7 @@ Item {
                             anchors.left: partName.right
                             anchors.leftMargin: 14
                             y: 4
+                            textFormat: Text.PlainText
                             text: part.modelData.mount === "[SWAP]" ? "swap" : "on " + part.modelData.mount
                             font.family: Theme.fontMono
                             font.pixelSize: 11
@@ -97,6 +101,7 @@ Item {
                             anchors.right: parent.right
                             anchors.rightMargin: 10
                             y: 4
+                            textFormat: Text.PlainText
                             text: (part.modelData.used >= 0 ? Disks.size(part.modelData.used) + " of " : "")
                                 + Disks.size(part.modelData.size) + (part.modelData.mount === "" ? "   not mounted" : "")
                                 + (part.modelData.fstype ? "   " + part.modelData.fstype : "")

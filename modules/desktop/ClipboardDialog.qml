@@ -64,6 +64,7 @@ CenterDialog {
                 spacing: 14
 
                 Text {
+                    textFormat: Text.PlainText
                     text: Clipboard.entries.length + (Clipboard.entries.length === 1 ? " item" : " items") + " · up to " + Config.clipboardMax
                     font.family: Theme.fontMono
                     font.pixelSize: 10
@@ -77,6 +78,7 @@ CenterDialog {
                     property bool asking: false
 
                     visible: Clipboard.entries.length > 0
+                    textFormat: Text.PlainText
                     text: asking ? "clear all? click again" : "clear"
                     font.family: Theme.fontMono
                     font.pixelSize: 10
@@ -172,6 +174,7 @@ CenterDialog {
                         x: 12
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 24
+                        textFormat: Text.PlainText
                         text: entry.modelData.text
                         elide: Text.ElideRight
                         maximumLineCount: 1
@@ -206,6 +209,7 @@ CenterDialog {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: entry.modelData.image ? entry.modelData.image.format + "  " + entry.modelData.image.w + " × " + entry.modelData.image.h + "  ·  " + entry.modelData.image.size : ""
                             font.family: Theme.fontMono
                             font.pixelSize: 11
@@ -238,6 +242,7 @@ CenterDialog {
                     visible: dialog.shown.length === 0
                     y: 10
                     x: 4
+                    textFormat: Text.PlainText
                     text: Clipboard.entries.length === 0 ? "Nothing copied yet." : "Nothing matches."
                     font.family: Theme.fontUi
                     font.pixelSize: 12

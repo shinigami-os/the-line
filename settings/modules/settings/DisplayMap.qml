@@ -111,6 +111,7 @@ Item {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: screen.modelData.name
                         font.family: Theme.fontMono
                         font.pixelSize: 10
@@ -118,6 +119,7 @@ Item {
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: screen.modelData.w + "×" + screen.modelData.h + (screen.modelData.scale !== 1 ? " " + Math.round(screen.modelData.scale * 100) + "%" : "")
                         font.family: Theme.fontMono
                         font.pixelSize: 8
@@ -192,6 +194,7 @@ Item {
                 required property var modelData
                 readonly property bool chosen: modelData.name === Displays.selected
 
+                textFormat: Text.PlainText
                 text: modelData.name + (modelData.disabled ? "  off" : "  mirrors " + modelData.mirror)
                 font.family: Theme.fontMono
                 font.pixelSize: 11

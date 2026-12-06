@@ -49,6 +49,7 @@ Rectangle {
 
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: row.glyph
             font.family: Theme.fontMono
             font.pixelSize: 11
@@ -61,6 +62,7 @@ Rectangle {
         x: 44
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, row.width * 0.45)
+        textFormat: Text.PlainText
         text: row.name
         elide: Text.ElideRight
         font.family: row.monoName ? Theme.fontMono : Theme.fontUi
@@ -73,6 +75,7 @@ Rectangle {
         x: Math.max(44 + 120, nameText.x + nameText.width + 12)
         anchors.verticalCenter: parent.verticalCenter
         width: right.x - x - 12
+        textFormat: Text.PlainText
         text: row.description
         elide: Text.ElideRight
         font.family: Theme.fontUi
@@ -96,6 +99,7 @@ Rectangle {
         Text {
             id: rightText
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: row.pill !== "" ? row.pill : row.keycap
             font.family: Theme.fontMono
             font.pixelSize: 11

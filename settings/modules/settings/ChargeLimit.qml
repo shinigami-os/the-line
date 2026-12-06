@@ -63,6 +63,7 @@ Item {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: charge.pending + " %" + (charge.pending === 100 ? "  (no limit)" : "")
             font.family: Theme.fontMono
             font.pixelSize: 11

@@ -80,6 +80,7 @@ Item {
                     id: fixedName
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: fixedLine.modelData.name
                     font.family: Theme.fontUi
                     font.pixelSize: 13
@@ -90,6 +91,7 @@ Item {
                     anchors.left: fixedName.right
                     anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: fixedLine.modelData.detail
                     font.family: Theme.fontMono
                     font.pixelSize: 10
@@ -143,6 +145,7 @@ Item {
                     id: appName
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: DesktopEntries.heuristicLookup(line.modelData)?.name ?? line.modelData
                     font.family: Theme.fontUi
                     font.pixelSize: 13
@@ -153,6 +156,7 @@ Item {
                     anchors.left: appName.right
                     anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: line.modelData + "   " + line.place.w + " × " + line.place.h + "  at  " + line.place.x + ", " + line.place.y
                     font.family: Theme.fontMono
                     font.pixelSize: 10

@@ -114,6 +114,7 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: Binds.error !== "" ? Binds.error : "press its keys · Esc cancels"
             font.family: Theme.fontMono
             font.pixelSize: 10

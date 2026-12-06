@@ -40,6 +40,7 @@ Item {
     Text {
         x: 14
         y: name.y + name.implicitHeight + 6
+        textFormat: Text.PlainText
         text: card.setting?.sub ?? ""
         font.family: Theme.fontMono
         font.pixelSize: 11
@@ -51,6 +52,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 12
         y: name.y + name.implicitHeight + 6
+        textFormat: Text.PlainText
         text: "version " + Sys.line
         font.family: Theme.fontMono
         font.pixelSize: 11

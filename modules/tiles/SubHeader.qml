@@ -31,6 +31,7 @@ Item {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: head.title
                 font.family: Theme.fontUi
                 font.pixelSize: 14
@@ -66,6 +67,7 @@ Item {
 
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: head.on ? "on" : "off"
             font.family: Theme.fontMono
             font.pixelSize: 11

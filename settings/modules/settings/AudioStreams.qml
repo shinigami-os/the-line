@@ -99,6 +99,7 @@ Item {
                         width: 40
                         horizontalAlignment: Text.AlignRight
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: entry.modelData.audio?.muted ? "muted" : Math.round((entry.modelData.audio?.volume ?? 0) * 100) + " %"
                         font.family: Theme.fontMono
                         font.pixelSize: 10

@@ -67,6 +67,7 @@ Rectangle {
 
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: row.setting.label
             elide: Text.ElideRight
             font.family: Theme.fontUi
@@ -77,6 +78,7 @@ Rectangle {
         Text {
             width: parent.width
             visible: text !== ""
+            textFormat: Text.PlainText
             text: row.setting.sub ?? ""
             elide: Text.ElideRight
             font.family: Theme.fontUi
@@ -122,6 +124,7 @@ Rectangle {
             visible: row.setting.kind === "info" || row.setting.kind === "link"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: visible ? Registry.valueText(row.setting) + (row.setting.kind === "link" ? "  ↗" : "") : ""
             font.family: Theme.fontMono
             font.pixelSize: 11
@@ -135,6 +138,7 @@ Rectangle {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.value ? "on" : "off"
                 font.family: Theme.fontMono
                 font.pixelSize: 11
@@ -207,6 +211,7 @@ Rectangle {
             Text {
                 anchors.right: parent.right
                 y: slider.y + slider.height / 2 - height / 2
+                textFormat: Text.PlainText
                 text: Registry.valueText(row.setting)
                 font.family: Theme.fontMono
                 font.pixelSize: 11
@@ -233,6 +238,7 @@ Rectangle {
                     Text {
                         x: -width / 2
                         y: 3
+                        textFormat: Text.PlainText
                         text: parent.modelData.label
                         font.family: Theme.fontMono
                         font.pixelSize: 9
@@ -275,6 +281,7 @@ Rectangle {
                         id: label
                         visible: row.setting.kind === "choice"
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: option.modelData.label
                         font.family: Theme.fontMono
                         font.pixelSize: 11

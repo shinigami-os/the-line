@@ -48,6 +48,7 @@ Item {
             }
         }
         Text {
+            textFormat: Text.PlainText
             text: (picker.list[picker.index]?.label ?? "automatic") + "  " + (picker.index + 1) + "/" + picker.list.length
             font.family: Theme.fontMono
             font.pixelSize: 11

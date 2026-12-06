@@ -63,6 +63,7 @@ Item {
         visible: wifi.list.length === 0
         x: 12
         y: 9
+        textFormat: Text.PlainText
         text: Net.wifiEnabled ? "Looking for networks…" : "Wi-Fi is off"
         font.family: Theme.fontMono
         font.pixelSize: 11
@@ -153,6 +154,7 @@ Item {
         visible: Net.error !== ""
         x: 12
         y: wifi.implicitHeight - 20
+        textFormat: Text.PlainText
         text: Net.error
         font.family: Theme.fontMono
         font.pixelSize: 10

@@ -60,6 +60,7 @@ CenterDialog {
             }
             Text {
                 anchors.right: parent.right
+                textFormat: Text.PlainText
                 text: dialog.shown.length + (dialog.shown.length === 1 ? " app" : " apps")
                 font.family: Theme.fontMono
                 font.pixelSize: 10
@@ -139,6 +140,7 @@ CenterDialog {
 
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: Apps.glyph(cell.modelData.name)
                             font.family: Theme.fontMono
                             font.pixelSize: 14
@@ -150,6 +152,7 @@ CenterDialog {
                         y: 62
                         width: parent.width - 12
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: cell.modelData.name
                         elide: Text.ElideRight
                         font.family: Theme.fontUi

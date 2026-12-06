@@ -38,6 +38,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, line.width * 0.5)
         elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: line.name
         font.family: Theme.fontUi
         font.pixelSize: 13
@@ -51,6 +52,7 @@ Item {
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: line.detail
         font.family: Theme.fontMono
         font.pixelSize: 10
@@ -62,6 +64,7 @@ Item {
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         visible: slot.children.length === 0
+        textFormat: Text.PlainText
         text: line.status
         font.family: Theme.fontMono
         font.pixelSize: 10

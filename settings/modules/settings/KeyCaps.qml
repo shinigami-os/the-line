@@ -27,6 +27,7 @@ Row {
             Text {
                 id: capText
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: parent.modelData
                 font.family: Theme.fontMono
                 font.pixelSize: 10

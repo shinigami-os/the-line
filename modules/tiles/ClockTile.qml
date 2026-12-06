@@ -86,6 +86,7 @@ Tile {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: tile.levelName
                 font.family: Theme.fontUi
                 font.pixelSize: 13
@@ -94,6 +95,7 @@ Tile {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: tile.levelValue
                 visible: text !== ""
                 font.family: Theme.fontMono
@@ -125,6 +127,7 @@ Tile {
 
                 Text {
                     id: mainTime
+                    textFormat: Text.PlainText
                     text: clockRow.full.slice(0, clockRow.split)
                     font.family: ClockFace.binary ? Theme.fontMono : Theme.fontUi
                     font.pixelSize: ClockFace.binary ? 15 : 17
@@ -135,6 +138,7 @@ Tile {
                     anchors.top: mainTime.top
                     anchors.topMargin: 1
                     visible: Time.seconds
+                    textFormat: Text.PlainText
                     text: clockRow.full.slice(clockRow.split + (ClockFace.binary ? 0 : 1))
                     font.family: Theme.fontMono
                     font.pixelSize: 9
@@ -157,6 +161,7 @@ Tile {
 
                 Text {
                     id: shortDate
+                    textFormat: Text.PlainText
                     text: { Time.today; return Qt.formatDate(new Date(), "ddd d MMM"); }
                     font.family: Theme.fontUi
                     font.pixelSize: 11
@@ -170,6 +175,7 @@ Tile {
                 }
                 Text {
                     id: longDate
+                    textFormat: Text.PlainText
                     text: { Time.today; return Qt.formatDate(new Date(), "dddd d MMMM yyyy"); }
                     font.family: Theme.fontUi
                     font.pixelSize: 11
@@ -192,6 +198,7 @@ Tile {
                 Text {
                     id: badgeText
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: Notifs.unread
                     font.family: Theme.fontMono
                     font.pixelSize: 10
@@ -230,6 +237,7 @@ Tile {
                     height: 14
 
                     Text {
+                        textFormat: Text.PlainText
                         text: Notifs.lastToast?.app ?? ""
                         font.family: Theme.fontMono
                         font.pixelSize: 11
@@ -237,6 +245,7 @@ Tile {
                     }
                     Text {
                         anchors.right: parent.right
+                        textFormat: Text.PlainText
                         text: Notifs.lastToast?.time ?? ""
                         font.family: Theme.fontMono
                         font.pixelSize: 11
@@ -245,6 +254,7 @@ Tile {
                 }
                 Text {
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: Notifs.lastToast?.title ?? ""
                     font.family: Theme.fontUi
                     font.pixelSize: 14
@@ -254,6 +264,7 @@ Tile {
                 }
                 Text {
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: Notifs.lastToast?.body ?? ""
                     font.family: Theme.fontUi
                     font.pixelSize: 12
@@ -367,6 +378,7 @@ Tile {
                     y: 4
                     anchors.right: parent.right
                     anchors.rightMargin: 4
+                    textFormat: Text.PlainText
                     text: Notifs.list.length + (Notifs.list.length === 1 ? " item" : " items")
                     font.family: Theme.fontMono
                     font.pixelSize: 11
@@ -473,6 +485,7 @@ Tile {
                                 height: 14
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: card.modelData.app
                                     font.family: Theme.fontMono
                                     font.pixelSize: 11
@@ -480,6 +493,7 @@ Tile {
                                 }
                                 Text {
                                     anchors.right: parent.right
+                                    textFormat: Text.PlainText
                                     text: card.modelData.time
                                     font.family: Theme.fontMono
                                     font.pixelSize: 11
@@ -488,6 +502,7 @@ Tile {
                             }
                             Text {
                                 width: parent.width
+                                textFormat: Text.PlainText
                                 text: card.modelData.title
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
@@ -497,6 +512,7 @@ Tile {
                             }
                             Text {
                                 width: parent.width
+                                textFormat: Text.PlainText
                                 text: card.modelData.body
                                 font.family: Theme.fontUi
                                 font.pixelSize: 12
@@ -538,6 +554,7 @@ Tile {
                         Text {
                             anchors.centerIn: parent
                             // on by the button, or by the schedule (Settings > Notifications) until its end
+                            textFormat: Text.PlainText
                             text: Notifs.dnd ? "Do not disturb · on" : Notifs.quiet ? "Do not disturb · until " + Config.dndTo : "Do not disturb"
                             font.family: Theme.fontUi
                             font.pixelSize: 12

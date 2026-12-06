@@ -55,6 +55,7 @@ Item {
         visible: Network.networks.length === 0
         x: 4
         y: head.height + 16
+        textFormat: Text.PlainText
         text: Network.wifiEnabled ? "Looking for networks…" : "Wi-Fi is off"
         font.family: Theme.fontMono
         font.pixelSize: 11
@@ -137,6 +138,7 @@ Item {
             anchors.bottom: parent.bottom
             width: parent.width - 8
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: Network.error !== "" ? Network.error : "click to connect · ‹ or right-click goes back"
             font.family: Theme.fontMono
             font.pixelSize: 11

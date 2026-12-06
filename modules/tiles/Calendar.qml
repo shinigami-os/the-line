@@ -57,6 +57,7 @@ Column {
 
         Text {
             id: monthLabel
+            textFormat: Text.PlainText
             text: Qt.formatDate(cal.first, "MMMM yyyy")
             font.family: Theme.fontUi
             font.pixelSize: 12
@@ -114,6 +115,7 @@ Column {
 
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: arrow.modelData < 0 ? "‹" : "›"
                         font.family: Theme.fontMono
                         font.pixelSize: 12
@@ -168,6 +170,7 @@ Column {
 
                         width: cal.cellW
                         height: 16
+                        textFormat: Text.PlainText
                         text: modelData
                         horizontalAlignment: Text.AlignHCenter
                         font.family: Theme.fontUi
@@ -196,6 +199,7 @@ Column {
                     height: 26
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
                     text: !Eggs.dayOfYear ? cal.isoWeek(week[0])
                         : todayIn ? cal.dayOfYear(todayIn).toString(2) : cal.dayOfYear(week[0])
                     font.family: Theme.fontMono
@@ -233,6 +237,7 @@ Column {
 
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: day.date.getDate()
                         font.family: Theme.fontUi
                         font.pixelSize: 12

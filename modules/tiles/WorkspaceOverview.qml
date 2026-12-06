@@ -198,6 +198,7 @@ Item {
                     spacing: 6
 
                     Text {
+                        textFormat: Text.PlainText
                         text: cell.n % 10
                         font.family: Theme.fontUi
                         font.pixelSize: 12
@@ -207,6 +208,7 @@ Item {
                     Text {
                         readonly property string cls: cell.windows[0]?.lastIpcObject?.class ?? ""
                         width: overview.cellW - 20
+                        textFormat: Text.PlainText
                         text: cls === "" ? "" : (DesktopEntries.heuristicLookup(cls)?.name ?? cls) + (cell.windows.length > 1 ? "  +" + (cell.windows.length - 1) : "")
                         elide: Text.ElideRight
                         font.family: Theme.fontMono

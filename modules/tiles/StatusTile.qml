@@ -349,6 +349,7 @@ Tile {
                     anchors.right: parent.right
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: tile.volumePct
                     font.family: Theme.fontMono
                     font.pixelSize: 12
@@ -382,6 +383,7 @@ Tile {
                     anchors.right: parent.right
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: Math.round(Brightness.value * 100)
                     font.family: Theme.fontMono
                     font.pixelSize: 12
@@ -460,6 +462,7 @@ Tile {
                                 }
                                 Text {
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: cell.modelData.label
                                     font.family: Theme.fontUi
                                     font.pixelSize: 12
@@ -525,6 +528,7 @@ Tile {
                 Text {
                     x: 4
                     visible: tile.hasBattery
+                    textFormat: Text.PlainText
                     text: "battery " + tile.batteryPct + "%" + (tile.timeLeft() !== "" ? " · " + tile.timeLeft() + (tile.charging ? " to full" : " left") : (tile.charging ? " · charging" : ""))
                     font.family: Theme.fontMono
                     font.pixelSize: 11
@@ -533,6 +537,7 @@ Tile {
                 Text {
                     anchors.right: parent.right
                     anchors.rightMargin: 4
+                    textFormat: Text.PlainText
                     text: tile.powerHover > 0 ? "hold to confirm" : "Super A"
                     font.family: Theme.fontMono
                     font.pixelSize: 11

@@ -75,6 +75,7 @@ Item {
                     y: 4 * (clock.cell + clock.gap) + 2
                     width: clock.cell
                     horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
                     text: column.digit
                     font.family: Theme.fontMono
                     font.pixelSize: 10

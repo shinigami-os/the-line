@@ -101,6 +101,7 @@ Item {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: Welcome.t(Welcome.beats[story.told].id + ".offer")
                 font.family: Theme.fontMono
                 font.pixelSize: 12
@@ -140,6 +141,7 @@ Item {
                             visible: option.modelData.color === undefined
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 1
+                            textFormat: Text.PlainText
                             text: option.modelData.label
                             font.family: Theme.fontUi
                             font.pixelSize: 15
@@ -162,6 +164,7 @@ Item {
                             visible: option.modelData.key !== ""
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 30
+                            textFormat: Text.PlainText
                             text: option.modelData.key
                             font.family: Theme.fontMono
                             font.pixelSize: 10
@@ -183,6 +186,7 @@ Item {
                 visible: Welcome.beats[story.told].offer === "accent"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 76
+                textFormat: Text.PlainText
                 text: {
                     const on = offer.options.find(o => o.on());
                     return (on ? on.label.toLowerCase() : "") + "   ↑↓ choose";
@@ -239,6 +243,7 @@ Item {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - 38
+        textFormat: Text.PlainText
         text: Welcome.t("ui.hint")
         font.family: Theme.fontMono
         font.pixelSize: 11
@@ -268,6 +273,7 @@ Item {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: Welcome.t("ui.skip")
                 font.family: Theme.fontUi
                 font.pixelSize: 30
@@ -279,6 +285,7 @@ Item {
                 spacing: 36
 
                 Text {
+                    textFormat: Text.PlainText
                     text: Welcome.t("ui.skip.yes")
                     font.family: Theme.fontMono
                     font.pixelSize: 13
@@ -292,6 +299,7 @@ Item {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: Welcome.t("ui.skip.no")
                     font.family: Theme.fontMono
                     font.pixelSize: 13
