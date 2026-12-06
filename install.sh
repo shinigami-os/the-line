@@ -146,6 +146,25 @@ ui_source() {
     return 1
 }
 
+# The version a kit declares in its qmldir (singleton Version 1.N); a kit from before Version is 1.0.
+kit_version() { # kit_version <the TheLine directory of a kit>
+    v=$(sed -n 's/^singleton Version \([0-9][0-9]*\.[0-9][0-9]*\) .*/\1/p' "$1/Ui/qmldir" 2>/dev/null | head -n1)
+    echo "${v:-1.0}"
+}
+
+# The kit version this shell asks for: its entry point's `import TheLine.Ui 1.N` (none: any kit will do).
+ui_needed() {
+    v=$(sed -n 's/^import TheLine\.Ui \([0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' "$src/shell.qml" | head -n1)
+    echo "${v:-1.0}"
+}
+
+# 0 when a kit is installed and the one in a checkout we can install from is newer
+ui_outdated() {
+    from_ui=$(ui_source) || return 1
+    [ -f "$(qml_dir)/TheLine/Ui/qmldir" ] || return 1
+    ! version_ge "$(kit_version "$(qml_dir)/TheLine")" "$(kit_version "$from_ui/TheLine")"
+}
+
 check_deps() {
     step "Checking what The Line needs"
     check_list required "$required"
@@ -155,8 +174,18 @@ check_deps() {
     # The Line's design language, a QML module of its own (github.com/shinigami-os/the-line-ui)
     qml=$(qml_dir)
     if [ -f "$qml/TheLine/Ui/qmldir" ]; then
-        if [ -n "$ui" ] && from=$(ui_source); then
-            say "  ${dim}TheLine.Ui is installed, and gets updated from $from${plain}"
+        have_ui=$(kit_version "$qml/TheLine")
+        need_ui=$(ui_needed)
+        if ui_outdated || { [ -n "$ui" ] && ui_source >/dev/null; }; then
+            say "  ${dim}TheLine.Ui $have_ui is installed, and gets updated from $(ui_source)${plain}"
+        elif ! version_ge "$have_ui" "$need_ui"; then
+            if have flux; then
+                hint="sudo flux install kira-the-line-ui"
+            else
+                hint="update the checkout of github.com/shinigami-os/the-line-ui next to this one, or --ui=DIR"
+            fi
+            say "  ${red}-${plain} TheLine.Ui$dim  $have_ui is installed, this shell needs $need_ui: $hint${plain}"
+            missing_required=$((missing_required + 1))
         fi
     elif from=$(ui_source); then
         say "  ${dim}TheLine.Ui (the design language) is not installed yet: it will be from $from${plain}"
@@ -247,15 +276,14 @@ install_tree() {
 # The Line UI, from a checkout: copied, or with --dev linked so that what is edited there is live too
 install_ui() {
     qml=$(qml_dir)
-    # (a link left by --dev is replaced by a copy: it points into a checkout)
-    if [ -f "$qml/TheLine/Ui/qmldir" ] && [ -z "$ui" ] && { [ "$mode" = dev ] || [ ! -L "$qml/TheLine" ]; }; then
+    # (a link left by --dev is replaced by a copy: it points into a checkout; a kit older than the checkout's is updated)
+    if [ -f "$qml/TheLine/Ui/qmldir" ] && [ -z "$ui" ] && { [ "$mode" = dev ] || [ ! -L "$qml/TheLine" ]; } && ! ui_outdated; then
         return 0
     fi
     from=$(ui_source) || return 0
     step "Installing The Line UI to $qml/TheLine"
     mkdir -p "$qml"
-    if [ "$mode" = dev ]; then
-        [ -L "$qml/TheLine" ] || [ ! -e "$qml/TheLine" ] || die "$qml/TheLine is a real directory: remove it first (sudo rm -r $qml/TheLine)"
+    if [ "$mode" = dev ] && { [ -L "$qml/TheLine" ] || [ ! -e "$qml/TheLine" ]; }; then
         ln -sfn "$from/TheLine" "$qml/TheLine"
         say "  linked to $from/TheLine"
     else

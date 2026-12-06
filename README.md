@@ -54,7 +54,7 @@ sudo ./install.sh           # installs under /usr; log out and pick "The Line" i
 |---|---|
 | `sudo ./install.sh` | install or update (a new tree is swapped in; your settings are never touched) |
 | `sudo ./install.sh --dev` | link `/usr/share/the-line` (and The Line UI, from the checkout next to it) to the checkouts: what you edit is live (the shell reloads by itself) |
-| `sudo ./install.sh --ui=DIR` | install The Line UI from a checkout in another place than `../the-line-ui` (also `THE_LINE_UI=DIR`); run it again to update it |
+| `sudo ./install.sh --ui=DIR` | install The Line UI from a checkout in another place than `../the-line-ui` (also `THE_LINE_UI=DIR`); a plain install also updates an installed kit that is older (by its `Version`) than the checkout's |
 | `sudo ./install.sh --greeter` | also put The Line's own login screen first in greetd (Kira's `start-greeter.sh`, or greetd's `config.toml` elsewhere) |
 | `sudo ./install.sh --uninstall` | remove it; `~/.config/the-line` stays, and so does The Line UI (other apps use it too) |
 | `DESTDIR=/tmp/pkg ./install.sh` | stage it for packaging (no root, no checks; The Line UI is its own package) |
