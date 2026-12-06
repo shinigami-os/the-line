@@ -91,6 +91,7 @@ yazi          the file manager in the terminal
 voxel         the graphical file manager (package kira-voxel on Kira, github.com/AxOS-project/Voxel elsewhere)
 howdy         face sign-in
 fprintd-list  fingerprint sign-in
+parec         the microphone test in Settings > Sound (pulseaudio-utils, libpulse)
 cage          the login screen (greetd)"
 
 version_of() { "$@" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n1; }
