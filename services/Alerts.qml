@@ -82,8 +82,12 @@ Scope {
 
     property var capturing: []
 
+    // Only an app listening to a microphone: not a capture of what the speakers play (a visualiser, a recorder's desktop
+    // sound) and not The Line's own visualiser, which starts again after every unlock.
     readonly property var captureNames: Pipewire.nodes.values
-        .filter(n => n.isStream && !n.isSink && (n.properties["media.class"] ?? "") === "Stream/Input/Audio")
+        .filter(n => n.isStream && !n.isSink && (n.properties["media.class"] ?? "") === "Stream/Input/Audio"
+            && (n.properties["stream.capture.sink"] ?? "false") !== "true"
+            && !/^(cava|pulsecava)$/i.test(n.properties["application.name"] ?? n.name ?? ""))
         .map(n => n.properties["application.name"] ?? n.name ?? "an app")
 
     onCaptureNamesChanged: {
