@@ -15,6 +15,18 @@ CenterDialog {
     onContentShownChanged: if (contentShown) password.forceActiveFocus()
     onOpenChanged: if (!open) password.text = ""
 
+    // A wrong password goes out of the field: the next try starts empty, not with the last one still there.
+    Connections {
+        target: Polkit
+
+        function onFailedChanged() {
+            if (Polkit.failed) {
+                password.text = "";
+                password.forceActiveFocus();
+            }
+        }
+    }
+
     Column {
         x: 20
         y: 18
