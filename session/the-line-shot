@@ -11,8 +11,9 @@ if command -v flameshot >/dev/null 2>&1; then
 fi
 
 shell="${THE_LINE_DIR:-$(dirname "$(readlink -f "$0")")/..}"
-dir="${XDG_RUNTIME_DIR:-/tmp}/the-line-freeze"
-mkdir -p "$dir" && rm -f "$dir"/*.png
+[ -n "${XDG_RUNTIME_DIR:-}" ] || exit 1
+dir="$XDG_RUNTIME_DIR/the-line-freeze"
+mkdir -p -m 700 "$dir" && rm -f "$dir"/*.png
 
 for output in $(hyprctl -j monitors | jq -r '.[].name'); do
     grim -o "$output" "$dir/$output.png" &

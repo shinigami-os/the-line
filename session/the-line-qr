@@ -14,8 +14,9 @@ fi
 area=$(slurp) || exit 0
 [ -n "$area" ] || exit 0
 
-dir="${XDG_RUNTIME_DIR:-/tmp}/the-line"
-mkdir -p "$dir"
+[ -n "${XDG_RUNTIME_DIR:-}" ] || exit 1
+dir="$XDG_RUNTIME_DIR/the-line"
+mkdir -p -m 700 "$dir"
 shot="$dir/qr-$$.png"
 trap 'rm -f "$shot"' EXIT
 

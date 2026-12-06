@@ -140,7 +140,7 @@ Singleton {
         waiting = false;
         pending = false;
         UiState.unlocking = false;
-        Quickshell.execDetached(["rm", "-f", marker]);
+        Quickshell.execDetached(["sh", "-c", "rm -f \"$1\" \"$2\"/*.ppm", "sh", marker, captureDir]);
         LineState.alert("Lock ended", "the compositor ended the lock", Theme.error, 3);
     }
 
@@ -210,7 +210,8 @@ Singleton {
             root.phase = "";
             root.buffer = "";
             root.queued = "";
-            Quickshell.execDetached(["rm", "-f", root.marker]);
+            // the marker, and the pictures of every screen taken for the lock: nothing of them stays in the runtime folder
+            Quickshell.execDetached(["sh", "-c", "rm -f \"$1\" \"$2\"/*.ppm", "sh", root.marker, root.captureDir]);
         }
     }
 

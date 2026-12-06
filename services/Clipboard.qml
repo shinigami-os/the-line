@@ -11,7 +11,7 @@ Singleton {
     id: root
 
     property var entries: []   // newest first: { id, text, image: { format, w, h, size } | null, thumb }
-    readonly property string thumbDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line-clip"
+    readonly property string thumbDir: Quickshell.env("XDG_RUNTIME_DIR") + "/the-line-clip"
 
     function refresh() {
         if (!lister.running)
@@ -23,13 +23,18 @@ Singleton {
     }
 
     function remove(id) {
+        const gone = entries.find(e => e.id === id);
         entries = entries.filter(e => e.id !== id);
         Quickshell.execDetached(["sh", "-c", "printf '%s\\t\\n' " + Number(id) + " | cliphist delete"]);
+        // its picture goes with it
+        if (gone?.image)
+            Quickshell.execDetached(["rm", "-f", thumbDir + "/" + Number(id) + "." + gone.image.format]);
     }
 
     function wipe() {
         entries = [];
         Quickshell.execDetached(["cliphist", "wipe"]);
+        Quickshell.execDetached(["sh", "-c", "rm -rf \"$1\"", "sh", thumbDir]);
     }
 
     Process {
@@ -54,12 +59,11 @@ Singleton {
                 }
                 root.entries = list;
                 // Thumbnails for the most recent images.
+                // Anything in the folder that is no longer one of them is deleted (a removed or wiped entry, an old copy).
                 const ids = list.filter(e => e.image).slice(0, 40).map(e => e.id + "." + e.image.format);
-                if (ids.length > 0) {
-                    thumbs.command = ["sh", "-c", "mkdir -p '" + root.thumbDir + "' && cd '" + root.thumbDir + "' && for f in " + ids.join(" ")
-                        + "; do [ -s \"$f\" ] || cliphist decode \"${f%%.*}\" > \"$f\"; done"];
-                    thumbs.running = true;
-                }
+                thumbs.command = ["sh", "-c", "mkdir -p -m 700 \"$1\" && cd \"$1\" && shift && for f in *; do case \" $* \" in *\" $f \"*) ;; *) rm -f -- \"$f\" ;; esac; done; "
+                    + "for f; do [ -s \"$f\" ] || cliphist decode \"${f%%.*}\" > \"$f\"; done", "sh", root.thumbDir].concat(ids);
+                thumbs.running = true;
             }
         }
     }
