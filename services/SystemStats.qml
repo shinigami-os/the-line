@@ -4,10 +4,10 @@ import QtQuick
 import TheLine.Ui
 import Quickshell
 import Quickshell.Io
-import TheLine.Core
+import TheLine.Core 1.1
 
 // CPU, memory, load, temperatures and processes. The reading (/proc once a second, the sensors every two) is done by
-// TheLine.Core's SystemSampler on a thread of its own; this file only hands its figures on. The process list (top) is
+// TheLine.Core's SystemSampler on a thread of its own; this file only decides when its figures are shown. The process list (top) is
 // only asked for while `watching`.
 Singleton {
     id: root
@@ -63,12 +63,20 @@ Singleton {
         onSampled: root.cpuHistory = root.cpuHistory.slice(1).concat(sampler.cpu)
     }
 
-    // Sampled on the clock's own tick, not on a timer of its own: the new figures land in the same frame as the
-    // new second, so the line redraws once a second instead of twice.
+    // The figures land in the same frame as the clock's new second, so the line redraws once a second instead of twice: a
+    // sample is taken (on the sampler's thread) a second before it is wanted, and published at the tick, in the clock's own
+    // frame. With the seconds off the clock changes once a minute: the figures then come every five seconds, not every
+    // second (each is a frame of its own, three screens' worth). The dashboard wants them every second.
+    property int beat: 0
     Connections {
         target: Time
         function onTick() {
-            sampler.tick();
+            root.beat++;
+            const every = root.watching || Time.seconds ? 1 : 5;
+            if (root.beat % every === 0)
+                sampler.publish();
+            if ((root.beat + 1) % every === 0)
+                sampler.prepare();
         }
     }
     Component.onCompleted: sampler.tick()

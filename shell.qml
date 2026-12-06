@@ -3,6 +3,7 @@
 
 import QtQuick
 import TheLine.Ui 1.1
+import TheLine.Core 1.1
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
