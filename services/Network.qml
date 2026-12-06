@@ -189,11 +189,35 @@ Singleton {
         onTriggered: root.refresh()
     }
 
+    // NetworkManager says when something changes (a connection made or lost, the radio switched): no polling for that. The
+    // timer below is only the signal strength, which it does not announce, and a net under a missed event: two nmcli
+    // processes every eight seconds, for the whole session, used to be the way to know.
+    Process {
+        id: monitor
+        running: true
+        command: ["env", "LC_ALL=C", "nmcli", "monitor"]
+        stdout: SplitParser {
+            onRead: eventRefresh.restart()
+        }
+        // nmcli ends when NetworkManager restarts: it is started again once there is one
+        onExited: monitorRestart.start()
+    }
+    Timer {
+        id: monitorRestart
+        interval: 10000
+        onTriggered: monitor.running = true
+    }
+    Timer {
+        id: eventRefresh
+        interval: 500   // a connection coming up says several things in a row
+        onTriggered: root.refresh()
+    }
+
     Timer {
         running: true
         repeat: true
         triggeredOnStart: true
-        interval: 8000
+        interval: 30000
         onTriggered: root.refresh()
     }
 }
