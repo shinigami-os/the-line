@@ -351,7 +351,7 @@ bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true, de
 -- Screenshots and tools
 bind("Print", hl.dsp.exec_cmd("grim - | wl-copy"), { locked = true, desc = "Screenshots and tools: Screenshot to the clipboard" })
 bind("SUPER+SHIFT+S", hl.dsp.exec_cmd("grim - | wl-copy"), { locked = true, desc = "Screenshots and tools: Screenshot to the clipboard" })
-bind("CTRL+Print", hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | tesseract - - | wl-copy"), { desc = "Screenshots and tools: Text from an area (OCR) to the clipboard" })
+bind("CTRL+Print", hl.dsp.exec_cmd(SHELL .. "/session/the-line-ocr"), { desc = "Screenshots and tools: Text from an area (OCR) to the clipboard" })
 bind("SHIFT+Print", hl.dsp.exec_cmd(SHELL .. "/session/the-line-qr"), { desc = "Screenshots and tools: Scan a QR code on the screen (copied)" })
 bind("ALT+Print", hl.dsp.exec_cmd("hyprpicker -a"), { desc = "Screenshots and tools: Colour picker to the clipboard" })
 bind("SUPER+ALT+R", hl.dsp.exec_cmd(SHELL .. "/session/the-line-record"), { desc = "Screenshots and tools: Record an area (again to stop)" })

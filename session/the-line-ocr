@@ -1,0 +1,10 @@
+#!/bin/sh
+# Text from an area of the screen, CTRL+Print: pick an area, its text is copied to the clipboard (tesseract). Cancelled with
+# Esc, or nothing read: the clipboard stays as it was.
+
+area=$(slurp) || exit 0
+[ -n "$area" ] || exit 0
+
+text=$(grim -g "$area" - | tesseract - - 2>/dev/null)
+[ -n "$(printf '%s' "$text" | tr -d '[:space:]')" ] || exit 0
+printf '%s' "$text" | wl-copy
