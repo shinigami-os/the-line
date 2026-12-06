@@ -57,17 +57,39 @@ ntp_set() {
     fi
 }
 
-# The user who asked (pkexec says who), for howdy.
+# systemd is running: its own tools keep their state (hostnamed, timedated) in step with what is written here.
+systemd_running() {
+    [ -d /run/systemd/system ]
+}
+
+# The user who asked (pkexec says who), for howdy. getent, not /etc/passwd: users can come from SSSD, LDAP, homed.
 caller() {
-    awk -F: -v uid="${PKEXEC_UID:-}" '$3 == uid { print $1; exit }' /etc/passwd
+    if command -v getent >/dev/null 2>&1; then
+        getent passwd "${PKEXEC_UID:-}" | cut -d: -f1
+    else
+        awk -F: -v uid="${PKEXEC_UID:-}" '$3 == uid { print $1; exit }' /etc/passwd
+    fi
+}
+
+# PAM finds a module in its own folder, which differs between distributions: is the module in any of them?
+have_pam_module() {
+    for d in /usr/lib/security /usr/lib64/security /lib/security /lib64/security /usr/lib/x86_64-linux-gnu/security \
+        /lib/x86_64-linux-gnu/security /usr/lib/aarch64-linux-gnu/security; do
+        [ -e "$d/$1" ] && return 0
+    done
+    return 1
 }
 
 case "${1:-}" in
 hostname)
     name="${2:-}"
     printf '%s' "$name" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' || die "A name with letters, digits and dashes (not at the ends)"
-    printf '%s\n' "$name" | write_file /etc/hostname || die "Couldn't write /etc/hostname"
-    hostname "$name"
+    if systemd_running && command -v hostnamectl >/dev/null 2>&1; then
+        hostnamectl set-hostname "$name" || die "Couldn't set the host name"
+    else
+        printf '%s\n' "$name" | write_file /etc/hostname || die "Couldn't write /etc/hostname"
+        hostname "$name"
+    fi
     # 127.0.1.1 names this computer for the programs that look it up
     { grep -v '^127\.0\.1\.1[[:space:]]' /etc/hosts; printf '127.0.1.1   %s\n' "$name"; } | write_file /etc/hosts || die "Couldn't write /etc/hosts"
     ;;
@@ -75,8 +97,15 @@ timezone)
     zone="${2:-}"
     printf '%s' "$zone" | grep -Eq '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' || die "Not a time zone"
     [ -f "/usr/share/zoneinfo/$zone" ] || die "Unknown time zone: $zone"
-    ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime || die "Couldn't set /etc/localtime"
-    printf '%s\n' "$zone" | write_file /etc/timezone || die "Couldn't write /etc/timezone"
+    if systemd_running && command -v timedatectl >/dev/null 2>&1; then
+        timedatectl set-timezone "$zone" || die "Couldn't set the time zone"
+    else
+        ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime || die "Couldn't set /etc/localtime"
+        # /etc/timezone is Debian's (and Kira's tools read it): kept in step where it is used, not made where it isn't
+        if [ -e /etc/timezone ] || [ -e /etc/debian_version ]; then
+            printf '%s\n' "$zone" | write_file /etc/timezone || die "Couldn't write /etc/timezone"
+        fi
+    fi
     ;;
 ntp)
     case "${2:-}" in
@@ -89,8 +118,12 @@ time)
     t="${2:-}"
     printf '%s' "$t" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(:[0-9]{2})?$' || die "Write it as 2026-11-08 16:30"
     [ "$(ntp_state)" = off ] || die "Turn off the automatic time first"
-    date -s "$t" >/dev/null || die "That date doesn't exist"
-    hwclock -w 2>/dev/null
+    if systemd_running && command -v timedatectl >/dev/null 2>&1; then
+        timedatectl set-time "$t" || die "That date doesn't exist"
+    else
+        date -s "$t" >/dev/null || die "That date doesn't exist"
+        hwclock -w 2>/dev/null
+    fi
     ;;
 charge-limit)
     n="${2:-}"
@@ -131,9 +164,9 @@ face-pam)
     case "$service" in hyprlock|greetd) ;; *) die "hyprlock or greetd" ;; esac
     f="/etc/pam.d/$service"
     [ -f "$f" ] && [ -r "$f" ] || die "No PAM file for $service"
-    line='auth sufficient /usr/lib/security/pam_howdy.so  # the-line: face sign-in'
+    line='auth sufficient pam_howdy.so  # the-line: face sign-in'
     case "${3:-}" in
-    on) [ -e /usr/lib/security/pam_howdy.so ] || die "Howdy's PAM module isn't installed" ;;
+    on) have_pam_module pam_howdy.so || die "Howdy's PAM module isn't installed" ;;
     off) ;;
     *) die "on or off" ;;
     esac
