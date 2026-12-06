@@ -12,8 +12,11 @@
   Icons the icon theme (no name: the first installed of ICON_THEMES) for GTK (settings.ini, gsettings) and Qt
         (qt6ct.conf / qt5ct.conf, read once the session sets QT_QPA_PLATFORMTHEME=qt6ct, which it does when qt6ct
         is installed). Only their icon_theme, style and custom_palette keys are written; the rest stays yours.
-A file that was there before The Line wrote it is kept once as <file>.before-the-line. Run by session/the-line-apply
-(theme), at each accent change. Shapes stay the base themes' own: only colours change.
+A file that was there before The Line wrote it is kept as <file>.before-the-line (a file written whole, like gtk.css: each
+time its first line is no longer ours; an ini file whose keys are merged: once). The gsettings it changes (the colour
+scheme and the icon theme: the GNOME session reads them too) are noted once in ~/.local/state/the-line/gsettings-before.json.
+    the-line-app-theme --restore    puts all of that back: the files of before, the gsettings of before.
+Run by session/the-line-apply (theme), at each accent change. Shapes stay the base themes' own: only colours change.
 """
 import colorsys
 import json
@@ -58,23 +61,84 @@ def mix(a, b, t):
     return hexof(*(x + (y - x) * t for x, y in zip(ra, rb)))
 
 
-def keep_original(path):
-    """The file as it was before The Line first wrote it, kept once."""
-    if os.path.exists(path):
-        with open(path, errors="replace") as f:
-            if MARK in f.read(400):
-                return
-        backup = path + ".before-the-line"
-        if not os.path.exists(backup):
-            shutil.copy2(path, backup)
+def real(path):
+    """Where a file really is: a dotfile manager's symlink must stay a symlink, the file behind it is what changes."""
+    return os.path.realpath(path)
 
 
-def write(path, text):
+def keep_original(path, whole=True):
+    """The file as it was before The Line wrote it. A file written whole (gtk.css) is kept each time it is found changed
+    by someone else (without our first line); one whose keys are merged (settings.ini), once: it is ours from then on."""
+    path = real(path)
+    if not os.path.exists(path):
+        return
+    with open(path, errors="replace") as f:
+        if MARK in f.read(400):
+            return
+    backup = path + ".before-the-line"
+    if whole or not os.path.exists(backup):
+        shutil.copy2(path, backup)
+
+
+def replace_file(path, text):
+    path = real(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    keep_original(path)
     with open(path + ".new", "w") as f:
         f.write(text)
     os.replace(path + ".new", path)
+
+
+def write(path, text):
+    keep_original(path)
+    replace_file(path, text)
+
+
+GSETTINGS_BEFORE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local", "state")), "the-line",
+                                "gsettings-before.json")
+GSETTINGS_KEYS = ("color-scheme", "icon-theme")
+
+
+def gsettings_set(key, value):
+    """A gsettings key of the interface schema (the GNOME session shares them): the value before The Line is noted once."""
+    if not shutil.which("gsettings"):
+        return
+    try:
+        before = json.load(open(GSETTINGS_BEFORE))
+    except (OSError, ValueError):
+        before = {}
+    if key not in before:
+        got = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", key], capture_output=True, text=True)
+        # (one of our own tinted icon themes is not "before": The Line ran already, and what was there is lost)
+        if got.returncode == 0 and not got.stdout.strip().startswith("'TheLine-"):
+            before[key] = got.stdout.strip()
+            os.makedirs(os.path.dirname(GSETTINGS_BEFORE), exist_ok=True)
+            json.dump(before, open(GSETTINGS_BEFORE, "w"))
+    subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", key, value],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def restore():
+    """Everything back as it was before The Line first changed it."""
+    for rel in (("gtk-3.0", "gtk.css"), ("gtk-4.0", "gtk.css"), ("Kvantum", "kvantum.kvconfig")):
+        path = real(os.path.join(CONFIG, *rel))
+        if os.path.exists(path + ".before-the-line"):
+            os.replace(path + ".before-the-line", path)
+        elif os.path.exists(path) and MARK in open(path, errors="replace").read(400):
+            os.remove(path)
+    for rel in (("gtk-3.0", "settings.ini"), ("gtk-4.0", "settings.ini"), ("qt6ct", "qt6ct.conf"), ("qt5ct", "qt5ct.conf")):
+        path = real(os.path.join(CONFIG, *rel))
+        if os.path.exists(path + ".before-the-line"):
+            os.replace(path + ".before-the-line", path)
+    try:
+        before = json.load(open(GSETTINGS_BEFORE))
+    except (OSError, ValueError):
+        before = {}
+    if shutil.which("gsettings"):
+        for key in GSETTINGS_KEYS:
+            if key in before:
+                subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", key, before[key]],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    shutil.rmtree(os.path.join(CONFIG, "Kvantum", "TheLine"), ignore_errors=True)
 
 
 def gtk(accent):
@@ -102,9 +166,7 @@ def gtk(accent):
     text += "".join("@define-color %s %s;\n" % kv for kv in colours.items())
     for version in ("gtk-3.0", "gtk-4.0"):
         write(os.path.join(CONFIG, version, "gtk.css"), text)
-    if shutil.which("gsettings"):
-        subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    gsettings_set("color-scheme", "prefer-dark")
 
 
 def kvantum_base():
@@ -200,6 +262,9 @@ def material(accent):
         "on_error_container": mix(ERROR, TEXT, 0.6),
     }
     state = os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local", "state"))
+    # only where something reads it: Voxel, or Sleex (its folder is there), not on a machine with neither
+    if not (shutil.which("voxel") or os.path.isdir(os.path.join(state, "sleex")) or os.path.isdir("/usr/share/sleex")):
+        return
     write(os.path.join(state, "sleex", "user", "generated", "colors.json"), json.dumps(roles, indent=2) + "\n")
 
 
@@ -214,7 +279,7 @@ def installed(name):
 
 def set_keys(path, section, values, sep="="):
     """`values` under [section] of an ini file, every other line kept as it was."""
-    lines = open(path, errors="replace").read().split("\n") if os.path.exists(path) else []
+    lines = open(real(path), errors="replace").read().split("\n") if os.path.exists(real(path)) else []
     out, here, done = [], False, set()
 
     def rest():
@@ -245,11 +310,8 @@ def set_keys(path, section, values, sep="="):
             out.append("")
         out.append("[%s]" % section)
         rest()
-    keep_original(path)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".new", "w") as f:
-        f.write("\n".join(out).rstrip("\n") + "\n")
-    os.replace(path + ".new", path)
+    keep_original(path, whole=False)
+    replace_file(path, "\n".join(out).rstrip("\n") + "\n")
 
 
 # Papirus' folder colours and their hue in degrees; a grey accent gets the grey folders.
@@ -276,6 +338,14 @@ def tinted_icons(base, accent):
     colour = folder_colour(accent)
     name = "TheLine-" + base
     out = os.path.join(HOME, ".local", "share", "icons", name)
+    # made already for this colour: the crawl through the base theme (it is thousands of files, and Papirus-Dark is
+    # folders of links) is for a new colour only
+    try:
+        done = open(os.path.join(out, "index.theme")).read(600)
+        if "with the accent's folders (%s)" % colour in done and "Inherits=%s\n" % base in done:
+            return name
+    except OSError:
+        pass
     places = []
     for dirpath, _, files in os.walk(root, followlinks=True):
         if os.path.basename(dirpath) != "places":
@@ -324,9 +394,7 @@ def icons(name, accent):
         gtk3["gtk-theme-name"] = "adw-gtk3-dark"
     set_keys(os.path.join(CONFIG, "gtk-3.0", "settings.ini"), "Settings", gtk3)
     set_keys(os.path.join(CONFIG, "gtk-4.0", "settings.ini"), "Settings", {"gtk-icon-theme-name": name})
-    if shutil.which("gsettings"):
-        subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "icon-theme", name],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    gsettings_set("icon-theme", name)
     # style: Kvantum draws the widgets (in the TheLine theme); custom_palette off, or qt6ct's palette covers its colours
     for ct in ("qt6ct", "qt5ct"):
         set_keys(os.path.join(CONFIG, ct, ct + ".conf"), "Appearance",
@@ -334,6 +402,9 @@ def icons(name, accent):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--restore":
+        restore()
+        return
     accent = sys.argv[1] if len(sys.argv) > 1 else "#9A5CFF"
     if not re.fullmatch(r"#?[0-9a-fA-F]{6}", accent):
         accent = "#9A5CFF"

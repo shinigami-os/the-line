@@ -117,6 +117,9 @@ pointer leaves.
 picked one, for every screen or one. Pictures, animated GIFs and videos (they stop under a fullscreen window and on
 battery). The accent can follow the wallpaper. Other apps wear the same colours: GTK 3/4 through `gtk.css` (adw-gtk3),
 Qt through a recoloured Kvantum theme, plus their icon theme (Qt through qt6ct), all rewritten at each accent change.
+These are your user's files and dconf keys, so another desktop on the same account (GNOME) is dressed in them too:
+what was there before is kept (`gtk.css.before-the-line`, the gsettings in `~/.local/state/the-line/gsettings-before.json`),
+and `session/the-line-app-theme --restore` puts it all back.
 
 **A settings app** (`SUPER+I`) with a spine of sections and a search over every setting: network, Bluetooth, sound,
 displays (an arrangement map that snaps, resolution, scale, rotation, main screen; changes go back after 15 s unless
