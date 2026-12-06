@@ -27,6 +27,8 @@ Singleton {
         { name: "yazi", groups: yazi }
     ].filter(t => t.groups.length > 0)
 
+    property double dotfilesRead: 0
+
     function refresh() {
         HyprIpc.json("j/binds", reply => {
             try {
@@ -36,10 +38,15 @@ Singleton {
                 console.warn("cheatsheet: binds", e);
             }
         });
-        if (!bindkey.running)
-            bindkey.running = true;
-        if (!yaziKeys.running)
-            yaziKeys.running = true;
+        // zsh's keys (a whole interactive zsh, .zshrc and all) and yazi's (a scan of its binary) only change when you edit
+        // your dotfiles: read at the first open, and again after ten minutes, not at every open of the sheet.
+        if (Date.now() - dotfilesRead > 600000) {
+            dotfilesRead = Date.now();
+            if (!bindkey.running)
+                bindkey.running = true;
+            if (!yaziKeys.running)
+                yaziKeys.running = true;
+        }
         footDefaults.reload();
         footUser.reload();
         sessionConfig.reload();
