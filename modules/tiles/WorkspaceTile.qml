@@ -44,66 +44,6 @@ Tile {
     readonly property int instances: appClass === "" ? 0 : Hyprland.toplevels.values.filter(t => (t.lastIpcObject?.class ?? "") === appClass).length
     readonly property string detail: instances > 1 ? (toplevel?.title ?? "") : ""
 
-    // Launcher state. The query lives in UiState so IPC can open the launcher with a search typed in.
-    // A first character can narrow it to one kind of result (`prefixes`; "?" lists them).
-    readonly property string query: UiState.launcherQuery
-    property int selected: 0
-    readonly property int maxRows: 9
-    readonly property var prefixes: [
-        { p: "=", name: "Calculate", about: "= 2^10, = 5 mi to km, = sqrt(2)" },
-        { p: ">", name: "Run in a terminal", about: "> htop" },
-        { p: ":", name: "The Line's shortcuts", about: ": clipboard, : visualiser" },
-        { p: "/", name: "A settings section", about: "/ wifi, / keyboard" },
-        { p: "?", name: "These prefixes", about: "" }
-    ]
-    readonly property string prefix: {
-        const c = query.replace(/^\s+/, "").charAt(0);
-        return c !== "" && prefixes.some(x => x.p === c) ? c : "";
-    }
-    readonly property string rest: prefix !== "" ? query.replace(/^\s+/, "").slice(1).trim() : query.trim()
-    readonly property var egg: kind === "tl" && (prefix === "" || prefix === ">") ? Eggs.command(rest) : null
-    readonly property bool showCalc: kind === "tl" && (prefix === "" || prefix === "=") && Calc.result !== ""
-    // "wifi", "keyboard", "night": the settings app's sections, after the apps (two at most; every one with "/").
-    readonly property var sections: kind !== "tl" ? [] : prefix === "/" ? SettingsSections.find(rest)
-        : prefix === "" ? SettingsSections.search(query).slice(0, 2) : []
-    // The shell's own tools: a few under the apps, all of them with ":".
-    readonly property var tools: kind !== "tl" ? [] : prefix === ":" ? Tools.search(rest, maxRows)
-        : prefix === "" ? Tools.search(query, query.trim() === "" ? 4 : 2) : []
-    readonly property var apps: kind !== "tl" || prefix !== "" || egg ? [] : Apps.search(query, Math.max(2, maxRows - (showCalc ? 1 : 0) - sections.length - tools.length))
-    readonly property bool showRun: !egg && ((prefix === ">" && rest !== "")
-        || (prefix === "" && query.trim() !== "" && apps.length === 0 && sections.length === 0 && tools.length === 0 && !showCalc))
-    readonly property var results: {
-        if (prefix === "?")
-            return prefixes.map(x => ({ kind: "prefix", prefix: x }));
-        return (egg ? [{ kind: "egg", egg: egg }] : [])
-            .concat(showCalc ? [{ kind: "calc" }] : [])
-            .concat(showRun ? [{ kind: "run" }] : [])
-            .concat(apps.map(a => ({ kind: "app", app: a })))
-            .concat(sections.map(sec => ({ kind: "settings", section: sec })))
-            .concat(tools.map(t => ({ kind: "tool", tool: t })))
-            .slice(0, maxRows);
-    }
-    // The heading each result goes under; one is written where it changes.
-    function heading(r) {
-        return ({ calc: "CALC", run: "RUN", egg: "RUN", app: "APPS", settings: "SETTINGS", tool: "SHORTCUTS", prefix: "PREFIXES" })[r.kind] ?? "";
-    }
-    // The rows as drawn: a heading before each new kind, then the results (`ri`: index in results).
-    readonly property var rows: {
-        const out = [];
-        let last = "";
-        results.forEach((r, i) => {
-            const h = heading(r);
-            if (h !== last)
-                out.push({ head: h });
-            last = h;
-            out.push({ ri: i });
-        });
-        if (out.length === 0)
-            out.push({ head: prefix === ":" ? "SHORTCUTS" : prefix === "/" ? "SETTINGS" : "NOTHING FOUND" });
-        return out;
-    }
-    readonly property real rowsH: rows.reduce((h, r) => h + (r.head !== undefined ? 24 : 32), 0)
-
     // Three taps on the active numeral within 600 ms (TapHandler's own count resets as the workspace is re-focused).
     property var taps: []
     function tripleTap() {
@@ -115,47 +55,10 @@ Tile {
         return true;
     }
 
-    function move(delta) {
-        if (results.length > 0)
-            selected = (selected + delta + results.length) % results.length;
-    }
-
-    function activate(index) {
-        const r = results[index];
-        if (!r)
-            return;
-        if (r.kind === "prefix") {
-            UiState.launcherQuery = r.prefix.p === "?" ? "" : r.prefix.p;
-            return;
-        }
-        // closing empties the search (and the calculator's answer): read what it says first
-        const here = screenName;
-        const command = rest;
-        if (r.kind === "calc")
-            Calc.copy();
-        UiState.close();
-        if (r.kind === "app")
-            Apps.launch(r.app);
-        else if (r.kind === "settings")
-            Quickshell.execDetached([Config.session("the-line-settings"), r.section.id]);
-        else if (r.kind === "tool")
-            r.tool.run(here);
-        else if (r.kind === "egg")
-            Eggs.run(r.egg, here);
-        else if (r.kind === "run")
-            Apps.runInTerminal(command);
-    }
-
-    function complete() {
-        const r = results[selected];
-        if (r?.kind === "app")
-            UiState.launcherQuery = r.app.name;
-        else if (r?.kind === "calc")
-            UiState.launcherQuery = Calc.result;
-        else if (r?.kind === "tool")
-            UiState.launcherQuery = ": " + r.tool.name;
-        else if (r?.kind === "prefix")
-            UiState.launcherQuery = r.prefix.p;
+    LauncherModel {
+        id: launcherModel
+        screenName: tile.screenName
+        active: tile.kind === "tl"
     }
 
     // Which panel is open on this screen: "tl" launcher, "tm" music, "tw" workspace overview (double tap Super).
@@ -167,10 +70,9 @@ Tile {
     // Launcher: search field, section label, one row per result, footer.
     openH: Theme.tileHeight + (kind === "tw" ? 12 + overviewPanel.implicitH + 12
         : kind === "tm" ? 12 + musicPanel.implicitHeight + 6
-        : 12 + 48 + rowsH + 34 + 12)
+        : 12 + 48 + launcherModel.rowsH + 34 + 12)
     mode: kind !== "" ? "open" : "rest"
 
-    onQueryChanged: selected = 0
     onKindChanged: {
         if (kind === "tl") {
             // (the welcome story keeps the keys: it types into the launcher itself)
@@ -540,7 +442,7 @@ Tile {
                         anchors.right: escCap.left
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        text: tile.query
+                        text: launcherModel.query
                         onTextEdited: UiState.launcherQuery = text
                         font.family: Theme.fontUi
                         font.pixelSize: 14
@@ -550,12 +452,12 @@ Tile {
                         selectedTextColor: Theme.accentText
                         clip: true
 
-                        Keys.onUpPressed: tile.move(-1)
-                        Keys.onDownPressed: tile.move(1)
-                        Keys.onReturnPressed: tile.activate(tile.selected)
-                        Keys.onEnterPressed: tile.activate(tile.selected)
+                        Keys.onUpPressed: launcherModel.move(-1)
+                        Keys.onDownPressed: launcherModel.move(1)
+                        Keys.onReturnPressed: launcherModel.activate(launcherModel.selected)
+                        Keys.onEnterPressed: launcherModel.activate(launcherModel.selected)
                         Keys.onEscapePressed: UiState.close()
-                        Keys.onTabPressed: tile.complete()
+                        Keys.onTabPressed: launcherModel.complete()
 
                         Text {
                             visible: search.text === ""
@@ -589,17 +491,17 @@ Tile {
                 }
             }
 
-            // Headings and results, in one list (tile.rows).
+            // Headings and results, in one list (launcherModel.rows).
             Repeater {
-                model: tile.maxRows * 2
+                model: launcherModel.maxRows * 2
 
                 PanelItem {
                     id: slot
 
                     required property int index
-                    readonly property var row: tile.rows[index] ?? null
+                    readonly property var row: launcherModel.rows[index] ?? null
                     readonly property bool isHead: row?.head !== undefined
-                    readonly property var result: row && !isHead ? tile.results[row.ri] : null
+                    readonly property var result: row && !isHead ? launcherModel.results[row.ri] : null
                     readonly property string kind: result?.kind ?? ""
 
                     visible: row !== null
@@ -616,12 +518,12 @@ Tile {
                     LauncherRow {
                         visible: !slot.isHead
                         width: parent.width
-                        selected: !slot.isHead && tile.selected === slot.row?.ri
+                        selected: !slot.isHead && launcherModel.selected === slot.row?.ri
 
                         glyph: slot.kind === "run" || slot.kind === "egg" ? "$" : slot.kind === "calc" ? "=" : slot.kind === "settings" ? "›"
                             : slot.kind === "tool" ? ":" : slot.kind === "prefix" ? slot.result.prefix.p : Apps.glyph(slot.result?.app?.name ?? "")
                         icon: slot.kind === "app" && (slot.result.app.icon ?? "") !== "" ? Quickshell.iconPath(slot.result.app.icon, true) : ""
-                        name: slot.kind === "run" || slot.kind === "egg" ? tile.rest : slot.kind === "calc" ? Calc.result
+                        name: slot.kind === "run" || slot.kind === "egg" ? launcherModel.rest : slot.kind === "calc" ? Calc.result
                             : slot.kind === "settings" ? "Settings › " + slot.result.section.name
                             : slot.kind === "tool" ? slot.result.tool.name : slot.kind === "prefix" ? slot.result.prefix.name
                             : (slot.result?.app?.name ?? "")
@@ -634,14 +536,14 @@ Tile {
                         pill: slot.kind === "tool" && slot.result.tool.toggle ? (slot.result.tool.toggle() ? "on" : "off") : ""
                         pillOn: pill === "on"
                         keycap: selected ? "↵" : slot.kind === "tool" ? Tools.keys(slot.result.tool) : ""
-                        onHovered: if (!slot.isHead) tile.selected = slot.row.ri
-                        onActivated: if (!slot.isHead) tile.activate(slot.row.ri)
+                        onHovered: if (!slot.isHead) launcherModel.selected = slot.row.ri
+                        onActivated: if (!slot.isHead) launcherModel.activate(slot.row.ri)
                     }
                 }
             }
 
             PanelItem {
-                order: 1 + tile.maxRows * 2
+                order: 1 + launcherModel.maxRows * 2
                 shown: tile.kind === "tl"
                 width: launcher.width
                 height: 34
