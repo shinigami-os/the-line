@@ -66,7 +66,7 @@ Singleton {
         if (net.known && password === "")
             run(["nmcli", "con", "up", "id", net.ssid]);
         else if (net.secure)
-            run(["nmcli", "dev", "wifi", "connect", net.ssid, "password", password]);
+            run(["nmcli", "--ask", "dev", "wifi", "connect", net.ssid], password);   // the password goes in on stdin, not onto a command line anyone can read
         else
             run(["nmcli", "dev", "wifi", "connect", net.ssid]);
     }
@@ -79,13 +79,25 @@ Singleton {
         run(["nmcli", "con", "delete", "id", net.ssid]);
     }
 
-    function run(cmd) {
+    function run(cmd, secret) {
         action.command = cmd;
+        action.secret = secret ?? "";
+        action.stdinEnabled = action.secret !== "";
         action.running = true;
     }
 
     Process {
         id: action
+
+        property string secret: ""
+
+        onRunningChanged: {
+            if (running && secret !== "") {
+                write(secret + "\n");
+                secret = "";
+                stdinEnabled = false;
+            }
+        }
         stderr: StdioCollector {
             id: actionErr
         }
