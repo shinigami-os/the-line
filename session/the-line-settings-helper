@@ -12,10 +12,22 @@
 #   power-keys lid|sleep sleep|lock|nothing   closing the lid, the sleep key: logind's own handling (systemd's or
 #                                 elogind's), in /etc/systemd or /etc/elogind, logind.conf.d/50-the-line.conf (the lock before any sleep is hypridle's)
 set -u
+umask 022
 
 die() {
     echo "$*" >&2
     exit 1
+}
+
+# write_file PATH: what is on stdin becomes the file, in one step. A full disk or a power loss in the middle leaves the
+# old file, not half a new one (a truncated /etc/pam.d file would lock everybody out).
+write_file() {
+    tmp=$(mktemp "$1.XXXXXX") || return 1
+    if cat > "$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$1"; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
 }
 
 # Automatic time is chronyd under runit (Kira), or systemd's.
@@ -54,20 +66,17 @@ case "${1:-}" in
 hostname)
     name="${2:-}"
     printf '%s' "$name" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' || die "A name with letters, digits and dashes (not at the ends)"
-    printf '%s\n' "$name" > /etc/hostname
+    printf '%s\n' "$name" | write_file /etc/hostname || die "Couldn't write /etc/hostname"
     hostname "$name"
     # 127.0.1.1 names this computer for the programs that look it up
-    grep -v '^127\.0\.1\.1[[:space:]]' /etc/hosts > /etc/hosts.new
-    printf '127.0.1.1   %s\n' "$name" >> /etc/hosts.new
-    cat /etc/hosts.new > /etc/hosts
-    rm -f /etc/hosts.new
+    { grep -v '^127\.0\.1\.1[[:space:]]' /etc/hosts; printf '127.0.1.1   %s\n' "$name"; } | write_file /etc/hosts || die "Couldn't write /etc/hosts"
     ;;
 timezone)
     zone="${2:-}"
     printf '%s' "$zone" | grep -Eq '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' || die "Not a time zone"
     [ -f "/usr/share/zoneinfo/$zone" ] || die "Unknown time zone: $zone"
-    ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime
-    printf '%s\n' "$zone" > /etc/timezone
+    ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime || die "Couldn't set /etc/localtime"
+    printf '%s\n' "$zone" | write_file /etc/timezone || die "Couldn't write /etc/timezone"
     ;;
 ntp)
     case "${2:-}" in
@@ -89,13 +98,13 @@ charge-limit)
     [ "$n" -ge 50 ] && [ "$n" -le 100 ] || die "Between 50 and 100 %"
     bat=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1)
     [ -n "$bat" ] && [ -w "$bat/charge_control_end_threshold" ] || die "This battery doesn't offer a charge limit"
-    echo "$n" > "$bat/charge_control_end_threshold"
+    echo "$n" > "$bat/charge_control_end_threshold" || die "The battery refused that limit"
     name=$(basename "$bat")
     if [ "$n" -eq 100 ]; then
         rm -f /etc/udev/rules.d/61-the-line-charge-limit.rules
     else
         printf '# Written by The Line (Settings > Power & idle): the battery stops charging at %s %%.\nSUBSYSTEM=="power_supply", KERNEL=="%s", ATTR{charge_control_end_threshold}="%s"\n' \
-            "$n" "$name" "$n" > /etc/udev/rules.d/61-the-line-charge-limit.rules
+            "$n" "$name" "$n" | write_file /etc/udev/rules.d/61-the-line-charge-limit.rules || die "Couldn't write the udev rule"
     fi
     ;;
 face)
@@ -121,17 +130,15 @@ face-pam)
     service="${2:-}"
     case "$service" in hyprlock|greetd) ;; *) die "hyprlock or greetd" ;; esac
     f="/etc/pam.d/$service"
-    [ -f "$f" ] || die "No PAM file for $service"
+    [ -f "$f" ] && [ -r "$f" ] || die "No PAM file for $service"
     line='auth sufficient /usr/lib/security/pam_howdy.so  # the-line: face sign-in'
-    grep -v 'pam_howdy.so  # the-line' "$f" > "$f.new"
     case "${3:-}" in
-    # first, so the face is tried before the password; "sufficient": if it fails, the password still works
-    on) { echo "$line"; cat "$f.new"; } > "$f.tmp" && mv "$f.tmp" "$f.new" ;;
+    on) [ -e /usr/lib/security/pam_howdy.so ] || die "Howdy's PAM module isn't installed" ;;
     off) ;;
-    *) rm -f "$f.new"; die "on or off" ;;
+    *) die "on or off" ;;
     esac
-    cat "$f.new" > "$f"
-    rm -f "$f.new"
+    # first, so the face is tried before the password; "sufficient": if it fails, the password still works
+    { [ "$3" = on ] && echo "$line"; grep -v 'pam_howdy.so  # the-line' "$f"; } | write_file "$f" || die "Couldn't write $f"
     ;;
 power-keys)
     case "${3:-}" in
@@ -153,7 +160,7 @@ power-keys)
     mkdir -p "$logind/logind.conf.d"
     # the power button stays The Line's (acpid asks the shell): elogind leaves it alone
     printf '# Written by The Line (Settings > Power & idle). The lock before a sleep comes from hypridle.\n[Login]\nHandlePowerKey=ignore\nHandleLidSwitch=%s\nHandleLidSwitchExternalPower=%s\nHandleSuspendKey=%s\n' \
-        "$lid" "$lid" "$key" > "$f"
+        "$lid" "$lid" "$key" | write_file "$f" || die "Couldn't write $f"
     if [ -d /run/systemd/system ]; then
         systemctl kill -s HUP systemd-logind
     else
