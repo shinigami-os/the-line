@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Wayland
 
 // Where the pointer is, in Hyprland's layout pixels, asked over Hyprland's socket every 100 ms, and only while a
 // workspace shows a fullscreen window. Over a fullscreen window Hyprland sends the shell's surface clicks but no
@@ -21,8 +22,16 @@ Singleton {
 
     property string reply: ""
 
+    // A pointer nobody is moving is where it was: not asked about while there has been no input for a few seconds (a film, a
+    // game), and again the moment there is some. (respectInhibitors: the film's own idle inhibitor must not hide the input.)
+    IdleMonitor {
+        id: idle
+        timeout: 3
+        respectInhibitors: false
+    }
+
     Timer {
-        running: root.watching
+        running: root.watching && !idle.isIdle
         repeat: true
         interval: 100
         onTriggered: {
