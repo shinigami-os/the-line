@@ -140,11 +140,17 @@ accent() {
 
     icons="$HOME/.local/share/icons"
     shell="${THE_LINE_DIR:-/usr/share/the-line}"
-    rm -rf "$icons/.TheLine.new"
-    if THE_LINE_ACCENT="#$hex" python3 "$shell/cursor/build.py" "$icons/.TheLine.new" >/dev/null 2>&1; then
+    # a folder of its own for each run (accent swatches stepped through start several), and the drawing at a low priority:
+    # it is hundreds of pictures, done pixel by pixel
+    mkdir -p "$icons"
+    tmp=$(mktemp -d "$icons/.TheLine.XXXXXX") || return
+    if THE_LINE_ACCENT="#$hex" nice -n 10 python3 "$shell/cursor/build.py" "$tmp" >/dev/null 2>&1; then
+        chmod 755 "$tmp"
         rm -rf "$icons/TheLine"
-        mv "$icons/.TheLine.new" "$icons/TheLine"
+        mv "$tmp" "$icons/TheLine"
         hyprctl setcursor TheLine "${HYPRCURSOR_SIZE:-24}" >/dev/null 2>&1
+    else
+        rm -rf "$tmp"
     fi
     theme
 }
