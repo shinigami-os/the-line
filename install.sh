@@ -69,14 +69,14 @@ wl-copy       clipboard (wl-clipboard)
 cliphist      clipboard history
 hypridle      idle: dim, lock, suspend
 foot          the default terminal
-python3       The Line's helper scripts"
+python3       The Line's helper scripts
+jq            the settings written into hypridle, keys, workspaces and input files (without it they are left as they are)"
 
 recommended="brightnessctl  brightness keys, the screen backlight
 playerctl     media keys
 qalc          the launcher's calculator
 cava          the music visualiser
 qt6ct         icon themes in Qt apps
-jq            the settings app's system page
 slurp         screenshots of an area
 matugen       an accent taken from the wallpaper
 mpv           thumbnails of video wallpapers"

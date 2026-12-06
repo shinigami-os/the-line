@@ -183,6 +183,14 @@ windows' places (floating.json), recent emoji (emoji-recent.json).
 EOF
 }
 
+# These read config.json with jq: without it they would write the defaults over what you set (idle "never" back to an hour,
+# the key and workspace files empty). Left as they are, with a word on why.
+case "$1" in
+    idle | workspaces | keys | input)
+        command -v jq >/dev/null 2>&1 || { echo "the-line-apply $1: jq is not installed, nothing was changed" >&2; exit 1; }
+        ;;
+esac
+
 case "$1" in
     idle) idle ;;
     workspaces) workspaces ;;
