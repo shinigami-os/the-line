@@ -168,8 +168,9 @@ Singleton {
 
     property bool followBusy: false
 
+    // Only while one of the remembered apps has a window: otherwise there is nothing to follow.
     Timer {
-        running: Object.keys(root.memory).length > 0
+        running: Object.keys(root.memory).length > 0 && Hyprland.toplevels.values.some(t => root.memory[t.lastIpcObject?.class] !== undefined)
         repeat: true
         interval: 3000
         onTriggered: root.follow()
