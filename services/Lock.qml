@@ -56,11 +56,21 @@ Singleton {
         return captured[screen] ? "file://" + captureDir + "/" + screen + ".ppm" : "";
     }
 
+    // A lock is on its way (the capture runs): another request has nothing to add.
+    property bool pending: false
+
     function lock() {
-        if (locked || capture.running)
+        if (locked || pending)
             return;
         probe();   // the next lock sees what is set up by then
         testSeconds = 0;
+        if (capture.running) {
+            // an earlier capture never finished: the screen locks without one rather than not at all
+            captured = {};
+            engage();
+            return;
+        }
+        pending = true;
         capture.screens = Quickshell.screens.map(s => s.name);
         capture.running = true;
         captureTimeout.restart();
@@ -75,6 +85,7 @@ Singleton {
     function engage() {
         if (locked)
             return;
+        pending = false;
         captureTimeout.stop();
         buffer = "";
         message = "";
@@ -257,9 +268,12 @@ Singleton {
 
         property var screens: []
 
-        command: ["sh", "-c", "mkdir -p \"$1\" && rm -f \"$1\"/*; d=$1; shift; for o; do grim -t ppm -o \"$o\" \"$d/$o.ppm\" & done; wait",
+        command: ["sh", "-c", "mkdir -p \"$1\" && rm -f \"$1\"/*; d=$1; shift; for o; do timeout -k 0.5 1 grim -t ppm -o \"$o\" \"$d/$o.ppm\" & done; wait",
             "sh", root.captureDir].concat(screens)
         onExited: {
+            // a capture that ends after the lock engaged without it (or after the unlock) must not lock again
+            if (!root.pending)
+                return;
             const c = {};
             for (const s of capture.screens)
                 c[s] = true;
@@ -271,6 +285,7 @@ Singleton {
         id: captureTimeout
         interval: 250
         onTriggered: {
+            capture.running = false;
             root.captured = {};
             root.engage();
         }
