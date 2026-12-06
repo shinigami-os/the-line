@@ -197,7 +197,7 @@ qs -p . ipc call line toggle eDP-1 tc            # a panel: tl launcher, tm musi
 qs -p . ipc call line search fire                # the launcher with a search typed in
 qs -p . ipc call line wallpapers                 # also: overview, cheatsheet, power, visualiser, say "hello"
 qs -p . ipc call line welcomeHere                # the welcome story on the focused screen only
-qs -p . ipc call line lockTest 15                # a lock that opens by itself after 15 s
+qs -p . ipc call line lockTest 15                # a lock that opens by itself after 15 s (only in a shell started with THE_LINE_DEV=1)
 QS_TESTING=1 QS_SCREEN=<screen> qs -p greeter    # the login screen, inside a session ("test" signs in, Esc leaves)
 ```
 

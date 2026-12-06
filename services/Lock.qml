@@ -77,6 +77,9 @@ Singleton {
     }
 
     function lockTest(seconds) {
+        // development only: it opens a lock by itself, and must never reach a real one
+        if (Quickshell.env("THE_LINE_DEV") !== "1" || locked || pending)
+            return;
         lock();
         testSeconds = Math.max(5, seconds);
     }
