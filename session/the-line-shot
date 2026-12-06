@@ -20,6 +20,8 @@ for output in $(hyprctl -j monitors | jq -r '.[].name'); do
 done
 wait
 
+# the screens thaw whatever happens to this script
+trap 'qs -p "$shell" ipc call line freeze false; rm -f "$dir"/*.png' EXIT
 qs -p "$shell" ipc call line freeze true
 sleep 0.2
 

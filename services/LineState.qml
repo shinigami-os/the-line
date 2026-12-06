@@ -63,7 +63,7 @@ Singleton {
     function flash(color, times) {
         flashColor = color ?? Theme.error;
         // with reduce motion on, one steady highlight instead of blinking
-        flashLeft = Anim.reduce ? 1 : Math.max(1, times ?? 2);
+        flashLeft = Anim.reduce ? 1 : Math.max(1, Math.min(5, times ?? 2));
         flashScreen = Hyprland.focusedMonitor?.name ?? "";
         flashOn = true;
         flashTimer.interval = Anim.reduce ? 3 * Geometry.flashOnMs : Geometry.flashOnMs;

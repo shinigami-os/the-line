@@ -25,8 +25,15 @@ Singleton {
     property string powerScreen: ""
     property int powerSelected: 0
 
-    // An area screenshot is being selected: the screens show their frozen capture.
+    // An area screenshot is being selected: the screens show their frozen capture. (If the script that froze them dies,
+    // they thaw by themselves after a minute: a stale capture over every window would be there for good.)
     property bool frozen: false
+    onFrozenChanged: if (frozen) freezeLimit.restart(); else freezeLimit.stop()
+    Timer {
+        id: freezeLimit
+        interval: 60000
+        onTriggered: root.frozen = false
+    }
 
     // The screen the cheat sheet is open on ("" for closed).
     property string sheetScreen: ""
