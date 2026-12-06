@@ -45,8 +45,16 @@ idle() {
             printf '\nlistener {\n    timeout = %s\n    on-timeout = loginctl suspend\n}\n' $((suspend * 60))
         fi
     } > "$dir/hypridle.conf.new" && mv "$dir/hypridle.conf.new" "$dir/hypridle.conf"
-    pkill -x hypridle
-    setsid -f hypridle -c "$dir/hypridle.conf" >/dev/null 2>&1
+    # the one this session started (its pid is kept), not every hypridle there is
+    run="${XDG_RUNTIME_DIR:-}/the-line"
+    pid=$(cat "$run/hypridle.pid" 2>/dev/null)
+    if [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = hypridle ]; then
+        kill "$pid"
+    else
+        pkill -u "$(id -u)" -x hypridle   # started before the pid was kept
+    fi
+    mkdir -p "$run"
+    setsid -f sh -c 'echo $$ > "$1"; exec hypridle -c "$2"' sh "$run/hypridle.pid" "$dir/hypridle.conf" >/dev/null 2>&1
 }
 
 workspaces() {

@@ -15,6 +15,6 @@ wipe=$(get '.clipboardWipeOnLogin // false')
 
 [ "$1" = "--login" ] && [ "$wipe" = "true" ] && cliphist wipe
 
-pkill -f "wl-paste --type (text|image) --watch cliphist"
+pkill -u "$(id -u)" -f "wl-paste --type (text|image) --watch cliphist"
 wl-paste --type text --watch cliphist -max-items "$max" store &
 [ "$images" = "false" ] || wl-paste --type image --watch cliphist -max-items "$max" store &
