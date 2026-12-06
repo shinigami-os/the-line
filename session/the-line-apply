@@ -54,12 +54,15 @@ workspaces() {
     {
         echo "-- Written by The Line from config.json (Settings > Workspaces > Apps on their workspace)."
         echo "-- Edits here are replaced: change the list in Settings."
-        jq -r '.workspaceApps[]? | select(.class != null and .workspace != null) | "\(.workspace)\t\(.class)"' "$cfg" 2>/dev/null |
-        while IFS="$(printf '\t')" read -r ws cls; do
-            # the class is a regex in a Lua string: escape it for both
-            pat=$(printf '%s' "$cls" | tr -d '"' | sed 's/[][\.*^$+?(){}|]/\\\\&/g')
-            printf 'hl.window_rule({ match = { class = "^(%s)$" }, workspace = "%s" })\n' "$pat" "$ws"
-        done
+        # the class is a regex in a Lua string: escaped for both, and written by jq so that no line break or quote in a
+        # class (an app names its own) can leave the string; the workspace is a number or the entry is skipped
+        jq -r '
+            def lua: "\"" + (explode | map(if . == 92 then "\\\\" elif . == 34 then "\\\"" elif . < 32 or . == 127 then "\\" + (("00" + tostring) | .[-3:]) else ([.] | implode) end) | join("")) + "\"";
+            def regex: gsub("(?<c>[\\[\\]\\\\.*^$+?(){}|])"; "\\" + .c);
+            .workspaceApps[]?
+            | select((.class | type) == "string" and ((.workspace | tostring) | test("^[0-9]+$")))
+            | "hl.window_rule({ match = { class = " + (("^(" + (.class | regex) + ")$") | lua) + " }, workspace = \"" + (.workspace | tostring) + "\" })"
+        ' "$cfg" 2>/dev/null
     } > "$out.new" && mv "$out.new" "$out"
     hyprctl reload >/dev/null 2>&1
 }
@@ -71,7 +74,7 @@ keys() {
         echo "-- Edits here are replaced: change them in Settings. Your app keys are in apps.lua."
         echo "the_line_keys = {"
         # only key names (letters, digits, _ : +): nothing else reaches the Lua
-        jq -r '.keys // {} | to_entries[] | "\(.key)\u001f\(.value.to // "")\u001f\(.value.desc // "" | gsub("[\\n\\\\]"; " "))"' "$cfg" 2>/dev/null |
+        jq -r '.keys // {} | to_entries[] | "\(.key)\u001f\(.value.to // "")\u001f\(.value.desc // "" | gsub("[[:cntrl:]\\\\]"; " "))"' "$cfg" 2>/dev/null |
         # a separator that isn't white space: an empty "to" (turned off) stays a field
         while IFS="$(printf '\037')" read -r from to desc; do
             printf '%s' "$from" | grep -Eq '^[A-Za-z0-9_:+]+$' || continue
