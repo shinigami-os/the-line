@@ -130,6 +130,13 @@ back. A face (howdy) or a fingerprint (fprintd) can be tried first: three tries 
 screen is the line too: two dials of ticks turning off the left edge; signing in winds them up until they shed their
 ticks onto the line. The numpad types digits whatever NumLock says.
 
+The lock checks the password with PAM services of root's own, `/etc/pam.d/the-line-lock` (and `the-line-lock-bio` for a face
+or a fingerprint), which `install.sh` writes: they use the system's login stack when it has one (`common-auth` on Debian and
+Ubuntu, `system-auth` on Arch and Fedora), so a lockout or LDAP policy applies to the lock too. Edit them if you need to: a
+file without its "Written by The Line" first line is never overwritten. Without them (The Line updated without `install.sh`)
+the lock falls back to stacks in `~/.config/the-line/pam/`. If the lock ever stops asking for the password, switch to a console (`Ctrl+Alt+F3`), log in and end the graphical session
+(`pkill -u "$USER" Hyprland`), then check these two files: it retries by itself with a growing delay, and says so on the lock.
+
 **And the rest.** A cheat sheet that reads every shortcut live (`SUPER+F1`), a power menu you hold to confirm, clipboard
 history (`SUPER+V`), an emoji picker (`SUPER+;`), a polkit dialog drawn as the line, screenshots and screen recording
 that say so when they start and stop, a notification daemon, and **Kira's voice**: on an empty workspace, quietly, she
