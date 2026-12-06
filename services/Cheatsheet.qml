@@ -316,7 +316,7 @@ Singleton {
                     const m = line.match(/^"(.*)" (\S+)$/);
                     if (!m || !root.zshWidgets[m[2]])
                         continue;
-                    const caps = root.zshKey(m[1].replace(/\\\\/g, "\\\\"));
+                    const caps = root.zshKey(m[1]);
                     if (!caps)
                         continue;
                     const [g, t] = root.zshWidgets[m[2]];

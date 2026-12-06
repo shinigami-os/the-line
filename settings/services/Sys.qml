@@ -11,7 +11,6 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string user: Quickshell.env("USER")
     readonly property string helper: "/usr/libexec/the-line/the-line-settings-helper"   // root's own copy, named in the polkit policy
 
     property string hostname: "—"

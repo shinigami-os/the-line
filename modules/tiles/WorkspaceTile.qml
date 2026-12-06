@@ -115,11 +115,6 @@ Tile {
         return true;
     }
 
-    function occupied(n) {
-        const ws = Hyprland.workspaces.values.find(w => w.id === n);
-        return !!ws && ws.toplevels.values.length > 0;
-    }
-
     function move(delta) {
         if (results.length > 0)
             selected = (selected + delta + results.length) % results.length;

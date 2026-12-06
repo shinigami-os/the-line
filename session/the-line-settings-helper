@@ -8,7 +8,7 @@
 #   time "YYYY-MM-DD HH:MM[:SS]"  the clock, then the hardware clock (only with ntp off)
 #   charge-limit 50..100          the battery stops charging there; kept across reboots by a udev rule
 #   face add NAME|remove ID|clear the calling user's howdy face models (NAME: 24 characters, no comma)
-#   face-pam hyprlock|greetd on|off   face sign-in for unlocking the screen, or for the login screen
+#   face-pam greetd on|off        face sign-in for the login screen (the lock screen has its own services, see install.sh)
 #   power-keys lid|sleep sleep|lock|nothing   closing the lid, the sleep key: logind's own handling (systemd's or
 #                                 elogind's), in /etc/systemd or /etc/elogind, logind.conf.d/50-the-line.conf (the lock before any sleep is hypridle's)
 set -u
@@ -161,7 +161,7 @@ face)
     ;;
 face-pam)
     service="${2:-}"
-    case "$service" in hyprlock|greetd) ;; *) die "hyprlock or greetd" ;; esac
+    case "$service" in greetd) ;; *) die "greetd" ;; esac
     f="/etc/pam.d/$service"
     [ -f "$f" ] && [ -r "$f" ] || die "No PAM file for $service"
     line='auth sufficient pam_howdy.so  # the-line: face sign-in'

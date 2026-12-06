@@ -57,11 +57,6 @@ Singleton {
         return list.filter((t, i) => list.findIndex(o => o.value === t.value) === i).map(t => ({ value: t.value, label: t.label }));
     }
 
-    function refresh() {
-        if (!reader.running)
-            reader.running = true;
-    }
-
     Process {
         id: reader
         running: true

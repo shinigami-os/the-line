@@ -13,8 +13,6 @@ Singleton {
     property string size: "off"       // "off", or the decoy's size as kage reports it: "2560x1440@60"
     property bool busy: false
 
-    readonly property var sizes: ["2560x1440@60", "3840x2160@60", "5120x2880@60"]
-
     function refresh() {
         status.running = true;
     }
