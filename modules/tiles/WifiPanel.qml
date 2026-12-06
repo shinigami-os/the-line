@@ -66,7 +66,7 @@ Item {
         id: view
         y: head.height + 6
         width: parent.width
-        height: footer.y - y - 4
+        height: panelFooter.y - y - 4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: Network.networks
@@ -110,7 +110,7 @@ Item {
     }
 
     Item {
-        id: footer
+        id: panelFooter
         y: parent.height - height
         width: parent.width
         height: wifi.asking ? 52 : 20

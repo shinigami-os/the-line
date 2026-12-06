@@ -13,7 +13,7 @@ Item {
     required property bool shown
 
     readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool enabled: adapter?.enabled ?? false
+    readonly property bool powered: adapter?.enabled ?? false
     readonly property var devices: !adapter ? [] : adapter.devices.values.slice()
         .filter(d => d.paired || d.connected || d.name !== "")
         .sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name))
@@ -26,10 +26,10 @@ Item {
     height: 330
 
     onShownChanged: {
-        if (adapter && (!shown || enabled))
+        if (adapter && (!shown || powered))
             adapter.discovering = shown;
     }
-    onEnabledChanged: if (shown && adapter && enabled) adapter.discovering = true
+    onPoweredChanged: if (shown && adapter && powered) adapter.discovering = true
 
     function toggle(device) {
         if (device.connected) {
@@ -71,7 +71,7 @@ Item {
         width: parent.width
         title: "Bluetooth"
         available: bt.adapter !== null
-        on: bt.enabled
+        on: bt.powered
         onBack: bt.back()
         onSwitched: bt.adapter.enabled = !bt.adapter.enabled
     }
@@ -88,7 +88,7 @@ Item {
         x: 4
         y: head.height + 16
         textFormat: Text.PlainText
-        text: !bt.adapter ? "No Bluetooth adapter" : !bt.enabled ? "Bluetooth is off" : "Looking for devices…"
+        text: !bt.adapter ? "No Bluetooth adapter" : !bt.powered ? "Bluetooth is off" : "Looking for devices…"
         font.family: Theme.fontMono
         font.pixelSize: 11
         color: Theme.muted
@@ -98,7 +98,7 @@ Item {
         id: view
         y: head.height + 6
         width: parent.width
-        height: footer.y - y - 4
+        height: panelFooter.y - y - 4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: bt.devices
@@ -119,7 +119,7 @@ Item {
     }
 
     Text {
-        id: footer
+        id: panelFooter
         x: 4
         y: parent.height - height
         width: parent.width - 8

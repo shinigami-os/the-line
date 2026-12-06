@@ -74,7 +74,7 @@ Rectangle {
     Text {
         x: Math.max(44 + 120, nameText.x + nameText.width + 12)
         anchors.verticalCenter: parent.verticalCenter
-        width: right.x - x - 12
+        width: rightSide.x - x - 12
         textFormat: Text.PlainText
         text: row.description
         elide: Text.ElideRight
@@ -85,7 +85,7 @@ Rectangle {
     }
 
     Rectangle {
-        id: right
+        id: rightSide
         anchors.right: parent.right
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter

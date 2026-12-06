@@ -336,7 +336,7 @@ Item {
         Item {
             id: bio
 
-            readonly property string state: !Lock.bioOn ? "off" : Lock.bioSpent ? "password only" : "on"
+            readonly property string mode: !Lock.bioOn ? "off" : Lock.bioSpent ? "password only" : "on"
 
             visible: Lock.bioAvailable
             anchors.horizontalCenter: parent.horizontalCenter
@@ -347,10 +347,10 @@ Item {
                 id: bioText
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: Lock.bioName + "  ·  " + bio.state + "   tab"
+                text: Lock.bioName + "  ·  " + bio.mode + "   tab"
                 font.family: Theme.fontMono
                 font.pixelSize: 11
-                color: bioHover.hovered ? Theme.text : bio.state === "on" ? Theme.accent : Theme.muted
+                color: bioHover.hovered ? Theme.text : bio.mode === "on" ? Theme.accent : Theme.muted
 
                 Behavior on color {
                     ColorAnimation { duration: Anim.hover }
