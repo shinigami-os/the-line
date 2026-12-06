@@ -197,7 +197,7 @@ check_deps() {
         fc-list : family | grep -qi raleway || say "  ${dim}no Raleway font: the shell falls back to a default one${plain}"
         fc-list : family | grep -qiE 'IBM Plex Mono|JetBrains Mono' || say "  ${dim}no IBM Plex Mono (or JetBrains Mono) font: figures and keys fall back to a default one${plain}"
     fi
-    if ! python3 -c 'import PIL' 2>/dev/null; then
+    if ! python3 -I -c 'import PIL' 2>/dev/null; then
         say "  ${dim}python3 has no Pillow: The Line's cursor theme can't be drawn (the default cursors stay)${plain}"
     fi
     say "  ${dim}Qt Multimedia (the ffmpeg backend) is needed for video wallpapers, adw-gtk3 and Kvantum for other apps' colours${plain}"
@@ -291,7 +291,7 @@ install_files() {
 
     # the settings app's icon, in the size it has
     icon="$src/assets/icons/the-line-settings.png"
-    size=$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(struct.unpack(">I",d[16:20])[0])' "$icon" 2>/dev/null || echo 256)
+    size=$(python3 -I -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(struct.unpack(">I",d[16:20])[0])' "$icon" 2>/dev/null || echo 256)
     put 644 "$icon" "$share/icons/hicolor/${size}x${size}/apps/the-line-settings.png"
     if [ -z "$dest" ]; then
         have gtk-update-icon-cache && gtk-update-icon-cache -q "$share/icons/hicolor" 2>/dev/null || true
@@ -301,8 +301,8 @@ install_files() {
 
 install_cursor() {
     step "Drawing The Line's cursor theme"
-    if python3 -c 'import PIL' 2>/dev/null; then
-        python3 "$src/cursor/build.py" "$share/icons/TheLine" >/dev/null && say "  $share/icons/TheLine"
+    if python3 -I -c 'import PIL' 2>/dev/null; then
+        python3 -I "$src/cursor/build.py" "$share/icons/TheLine" >/dev/null && say "  $share/icons/TheLine"
     else
         say "  skipped: python3 needs Pillow (the default cursors stay)"
     fi
