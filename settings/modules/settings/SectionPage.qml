@@ -1,0 +1,269 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import TheLine.Ui
+import qs.services
+
+// One section of Settings, as the box shows it (SettingsView): its name, its groups and rows, the row that has the
+// keyboard. `settingsView` is the settings view, `keySink` the item that takes the keys when a row gives them back.
+Item {
+    id: page
+
+    required property Item settingsView
+    required property Item keySink
+
+
+    readonly property var sec: Registry.sections[settingsView.shown]
+    readonly property var settings: Registry.settingsOf(sec.id)
+    // Groups and rows in order: { group } or { setting, index }.
+    readonly property var items: {
+        const out = [];
+        let last = "";
+        settings.forEach((s, i) => {
+            if (s.group !== last) {
+                out.push({ group: s.group });
+                last = s.group;
+            }
+            out.push({ setting: s, index: i });
+        });
+        return out;
+    }
+
+    PanelItem {
+        order: 0
+        shown: settingsView.contentShown
+        x: 28
+        y: 22
+        width: parent.width - 56
+        height: 40
+
+        Text {
+            id: title
+            textFormat: Text.PlainText
+            text: page.sec.name
+            font.family: Theme.fontUi
+            font.pixelSize: 24
+            font.weight: Font.Light
+            color: Theme.text
+        }
+        Text {
+            anchors.left: title.right
+            anchors.leftMargin: 12
+            anchors.baseline: title.baseline
+            textFormat: Text.PlainText
+            text: String(settingsView.shown + 1).padStart(2, "0")
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            color: Theme.accent
+        }
+    }
+
+    // What the system helper is doing, or why it didn't work (System, Sign-in, Power: the password prompts).
+    Text {
+        readonly property bool here: ["system", "signin", "power"].indexOf(page.sec.id) >= 0
+        visible: here && (Sys.busy !== "" || Sys.error !== "")
+        x: 28
+        y: 60
+        textFormat: Text.PlainText
+        text: Sys.busy !== "" ? Sys.busy : Sys.error
+        font.family: Theme.fontMono
+        font.pixelSize: 11
+        color: Sys.busy !== "" ? Theme.accent : Theme.error
+    }
+
+    // Displays: a change waiting to be kept, or why one was refused.
+    Row {
+        visible: page.sec.id === "displays" && (Displays.pending || Displays.dirty || Displays.error !== "")
+        x: 28
+        y: 60
+        spacing: 18
+
+        Text {
+            textFormat: Text.PlainText
+            text: Displays.error !== "" ? Displays.error : Displays.pending ? "Keep these settings? Going back in " + Displays.countdown + " s"
+                : "Not applied yet: the screens change on Apply (or Esc)"
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            color: Displays.error !== "" ? Theme.error : Theme.accent
+        }
+        Text {
+            visible: Displays.dirty && !Displays.pending
+            text: "Apply"
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            color: Theme.text
+
+            HoverHandler {
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                onTapped: Displays.apply()
+            }
+        }
+        Text {
+            visible: Displays.dirty && !Displays.pending
+            text: "Undo"
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            color: Theme.muted
+
+            HoverHandler {
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                onTapped: Displays.discard()
+            }
+        }
+        Text {
+            visible: Displays.pending
+            text: "↵ keep"
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            color: Theme.text
+
+            TapHandler {
+                onTapped: Displays.keep()
+            }
+        }
+        Text {
+            visible: Displays.pending
+            text: "Esc go back"
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            color: Theme.muted
+
+            TapHandler {
+                onTapped: Displays.revert()
+            }
+        }
+    }
+
+    Flickable {
+        id: flick
+
+        x: 28
+        y: 74
+        width: parent.width - 56
+        height: parent.height - y - 18
+        contentHeight: list.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        // Keeps the selected row in view; a row taller than the view keeps its own cursor's line in view.
+        function reveal(item) {
+            const row = settingsView.currentRow;
+            if (item.height > height - 40 && row && row.cursorY >= 0) {
+                follow();
+                return;
+            }
+            const top = item.y;
+            const bottom = item.y + item.height;
+            if (top < contentY)
+                contentY = Math.max(0, top - 30);
+            else if (bottom > contentY + height)
+                contentY = bottom - height + 8;
+        }
+
+        Behavior on contentY {
+            NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
+        }
+
+        // Inside a tall row: its own cursor's line stays in view.
+        function follow() {
+            const row = settingsView.currentRow;
+            if (!row || row.cursorY < 0)
+                return;
+            const top = row.mapToItem(list, 0, row.cursorY).y;
+            if (top < contentY + 20)
+                contentY = Math.max(0, top - 40);
+            else if (top + row.cursorH > contentY + height - 8)
+                contentY = Math.min(list.implicitHeight - height, top + row.cursorH - height + 40);
+        }
+
+        Connections {
+            target: settingsView.currentRow
+
+            // later: the cursor's height and the row's own are updated in the same turn
+            function onCursorYChanged() {
+                Qt.callLater(flick.follow);
+            }
+        }
+
+        Column {
+            id: list
+            width: flick.width
+
+            Repeater {
+                model: page.items
+
+                PanelItem {
+                    id: entry
+
+                    required property var modelData
+                    required property int index
+                    readonly property bool isGroup: modelData.group !== undefined
+                    readonly property bool selected: !isGroup && settingsView.area === "content" && settingsView.rowIndex === modelData.index
+
+                    order: 1 + index
+                    shown: settingsView.contentShown
+                    width: list.width
+                    height: isGroup ? (index === 0 ? 26 : 44) : (rowLoader.item ? rowLoader.item.height : 52)
+
+                    onSelectedChanged: {
+                        if (selected) {
+                            settingsView.currentRow = rowLoader.item;
+                            flick.reveal(entry);
+                        }
+                    }
+
+                    Text {
+                        visible: entry.isGroup
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 8
+                        textFormat: Text.PlainText
+                        text: (entry.modelData.group ?? "").toUpperCase()
+                        font.family: Theme.fontUi
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.9
+                        color: Theme.muted
+                    }
+
+                    Loader {
+                        id: rowLoader
+                        active: !entry.isGroup
+                        width: parent.width
+                        onLoaded: {
+                            if (entry.selected) {
+                                settingsView.currentRow = item;
+                                revealLater.restart();
+                            }
+                        }
+
+                        // A jump selects the row before it exists: reveal it once the list has its heights.
+                        Timer {
+                            id: revealLater
+                            interval: 50
+                            onTriggered: flick.reveal(entry)
+                        }
+                        sourceComponent: SettingRow {
+                            width: entry.width
+                            setting: entry.modelData.setting
+                            selected: entry.selected
+                            onRefocus: keySink.forceActiveFocus()
+                            onPicked: {
+                                if (settingsView.area === "search")
+                                    return;
+                                settingsView.area = "content";
+                                settingsView.rowIndex = entry.modelData.index;
+                                keySink.forceActiveFocus();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
