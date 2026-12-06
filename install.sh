@@ -105,6 +105,14 @@ version_ge() {
 
 missing_required=0
 
+# A program on the PATH, or for what is not one: a Python module
+present() {
+    case "$1" in
+    python3-cv2) python3 -I -c 'import cv2' 2>/dev/null ;;
+    *) have "$1" ;;
+    esac
+}
+
 # check <label> <list>: prints what is missing; counts the required ones
 check_list() {
     label=$1
@@ -116,7 +124,7 @@ check_list() {
         [ -n "$line" ] || continue
         prog=${line%% *}
         total=$((total + 1))
-        if have "$prog"; then
+        if present "$prog"; then
             found=$((found + 1))
         else
             lines="$lines
