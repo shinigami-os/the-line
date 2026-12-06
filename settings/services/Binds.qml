@@ -229,16 +229,8 @@ Singleton {
 
     readonly property var lineRe: /^hl\.bind\("([^"]+)",\s*hl\.dsp\.exec_cmd\("((?:[^"\\]|\\.)*)"\),\s*\{\s*desc\s*=\s*"((?:[^"\\]|\\.)*)"\s*\}\)\s*$/
 
-    function luaString(s) {
-        return "\"" + s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"";
-    }
-
-    function unLua(s) {
-        return s.replace(/\\(.)/g, "$1");
-    }
-
     function appLine(combo, command, desc) {
-        return "hl.bind(" + luaString(combo) + ", hl.dsp.exec_cmd(" + luaString(command) + "), { desc = " + luaString(desc) + " })";
+        return "hl.bind(" + Lua.str(combo) + ", hl.dsp.exec_cmd(" + Lua.str(command) + "), { desc = " + Lua.str(desc) + " })";
     }
 
     function parseApps(text) {
@@ -247,7 +239,7 @@ Singleton {
         lines.forEach((l, i) => {
             const m = l.match(lineRe);
             if (m)
-                out.push({ line: i, combo: canon(m[1]), command: unLua(m[2]), desc: unLua(m[3]), name: unLua(m[3]).replace(/^Launch\s+/, "") });
+                out.push({ line: i, combo: canon(m[1]), command: Lua.unstr(m[2]), desc: Lua.unstr(m[3]), name: Lua.unstr(m[3]).replace(/^Launch\s+/, "") });
         });
         apps = out;
     }

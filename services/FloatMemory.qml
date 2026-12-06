@@ -103,18 +103,13 @@ Singleton {
         }
     }
 
-    // Lua string escaping for a class used in a regex.
-    function pattern(cls) {
-        return "^(" + cls.replace(/[.*+?^${}()|[\]\\]/g, "\\\\$&").replace(/"/g, "\\\"") + ")$";
-    }
-
     function save(now) {
         const lines = ["-- Written by The Line: the apps you set floating, with their last size and place on their screen.",
             "-- Tile an app again (SUPER+ALT+Space) and it leaves this list. Edits here are replaced: forget an app in Settings > Workspaces."];
         for (const cls in memory) {
             const g = memory[cls];
             // "W H" and "X Y", space-separated (with a comma Hyprland ignores them); move is on the window's screen.
-            lines.push("hl.window_rule({ match = { class = \"" + pattern(cls) + "\" }, float = true, size = \""
+            lines.push("hl.window_rule({ match = { class = " + Lua.classPattern(cls) + " }, float = true, size = \""
                 + g.w + " " + g.h + "\", move = \"" + g.x + " " + g.y + "\" })");
         }
         const text = lines.join("\n") + "\n";

@@ -247,10 +247,10 @@ Singleton {
 
     function monitorLine(s) {
         if (s.disabled)
-            return "hl.monitor({ output = \"" + s.name + "\", disabled = true })";
-        return "hl.monitor({ output = \"" + s.name + "\", mode = \"" + s.w + "x" + s.h + "@" + Number(s.hz).toFixed(2) + "\", position = \""
+            return "hl.monitor({ output = " + Lua.str(s.name) + ", disabled = true })";
+        return "hl.monitor({ output = " + Lua.str(s.name) + ", mode = \"" + s.w + "x" + s.h + "@" + Number(s.hz).toFixed(2) + "\", position = \""
             + (s.mirror ? "auto" : s.x + "x" + s.y) + "\", scale = " + Number(s.scale.toFixed(6)) + (s.transform ? ", transform = " + s.transform : "")
-            + (s.mirror ? ", mirror = \"" + s.mirror + "\"" : "") + " })";
+            + (s.mirror ? ", mirror = " + Lua.str(s.mirror) : "") + " })";
     }
 
     function compose(plan) {
@@ -261,7 +261,7 @@ Singleton {
         else
             lines.unshift(header);
         for (const s of plan) {
-            const i = lines.findIndex(l => l.indexOf("output = \"" + s.name + "\"") >= 0);
+            const i = lines.findIndex(l => l.indexOf("output = " + Lua.str(s.name)) >= 0);
             if (i >= 0)
                 lines[i] = monitorLine(s);
             else
