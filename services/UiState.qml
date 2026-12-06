@@ -55,4 +55,12 @@ Singleton {
         openPanel = "";
         openScreen = "";
     }
+
+    // The line's dialogs open on `screenName` (not the polkit one, which stays until it is answered).
+    function closeDialogs(screenName) {
+        for (const key of ["sheetScreen", "powerScreen", "clipScreen", "emojiScreen", "appsScreen", "wallScreen"]) {
+            if (root[key] === screenName)
+                root[key] = "";
+        }
+    }
 }

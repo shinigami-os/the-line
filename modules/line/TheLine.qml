@@ -220,11 +220,24 @@ Scope {
 
         // Same as the launcher and the overview of Sleex: while a panel or a dialog is open here, the surface holds the
         // keyboard and the clicks; a click anywhere else (another screen) ends it, and closes the panel.
+        // A click elsewhere ends the grab: a panel closes, and so does a dialog (it would be left without a keyboard, and
+        // without Esc). The password dialog (polkit) must stay: it takes the grab again, by turning `active` off and on
+        // (the grab is over, but `active` is still true, so nothing else would ever ask for it again).
         HyprlandFocusGrab {
             windows: [win]
-            active: root.keysHere && !root.storyHere
-            onCleared: if (root.panelHere)
-                UiState.close()
+            active: root.keysHere && !root.storyHere && !regrab.running
+            onCleared: {
+                if (root.panelHere)
+                    UiState.close();
+                else if (Polkit.active && Polkit.screen === root.screenName)
+                    regrab.start();
+                else if (root.dialogHere)
+                    UiState.closeDialogs(root.screenName);
+            }
+        }
+        Timer {
+            id: regrab
+            interval: 80
         }
 
         IdleInhibitor {
