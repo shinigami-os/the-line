@@ -139,6 +139,11 @@ def restore():
                 subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", key, before[key]],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     shutil.rmtree(os.path.join(CONFIG, "Kvantum", "TheLine"), ignore_errors=True)
+    # the icon themes it made (the accent's folders), and the cursor theme it built
+    icons_home = os.path.join(HOME, ".local", "share", "icons")
+    for name in os.listdir(icons_home) if os.path.isdir(icons_home) else []:
+        if name == "TheLine" or name.startswith("TheLine-"):
+            shutil.rmtree(os.path.join(icons_home, name), ignore_errors=True)
 
 
 def gtk(accent):
