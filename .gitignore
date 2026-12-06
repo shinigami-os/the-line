@@ -2,3 +2,5 @@
 .qt/
 .rcc/
 build/
+__pycache__/
+*.pyc

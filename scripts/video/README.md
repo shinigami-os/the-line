@@ -9,7 +9,7 @@ the shell itself (`services/Demo.qml`, `modules/demo/`), so they are in the reco
     run.py demo.script                  film everything  ->  ~/Videos/the-line-demo/demo-takeNN.mp4 (+ .timeline.txt)
     run.py demo.script --scene 3,4      film only these scenes (each one is a restart point)
 
-- **It starts the recording itself.** In a terminal: `python3 ~/Documents/Kira-Linux/the-line/scripts/video/run.py ~/Documents/Kira-Linux/the-line/scripts/video/demo.script`
+- **It starts the recording itself.** In a terminal: `python3 scripts/video/run.py scripts/video/demo.script`
   (3 s countdown, then `wf-recorder` on the primary screen, then the scenes, then it stops and prints the timeline). The terminal can be on
   another screen: the runner takes the keyboard on the filmed screen while it runs, so to stop it early use `pkill -INT -f video/run.py`
   from anywhere (Ctrl+C in its terminal would go nowhere: that terminal does not have the keyboard).
