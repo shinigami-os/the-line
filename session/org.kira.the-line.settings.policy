@@ -14,6 +14,6 @@
       <!-- asked once, then kept a few minutes: several changes in a row need one password -->
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/the-line/session/the-line-settings-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/the-line/the-line-settings-helper</annotate>
   </action>
 </policyconfig>

@@ -23,6 +23,7 @@ dest="${DESTDIR:-}"
 share="$dest/usr/share"
 bin="$dest/usr/bin"
 tree="$share/the-line"
+libexec="$dest/usr/libexec/the-line"
 
 mode=install
 greeter=
@@ -214,6 +215,13 @@ put() { # put <mode> <from> <to>
     install -Dm"$1" "$2" "$3"
 }
 
+# What the shell, the login screen and the root helper run must belong to root and be writable by nobody else: a copy
+# made with cp -a would keep the checkout's owner, and a program of that user could then rewrite code that runs as root.
+copy_tree() { # copy_tree <from> <to>
+    cp -R "$1" "$2"
+    chmod -R u=rwX,go=rX "$2"
+}
+
 install_tree() {
     step "Installing to ${tree#"$dest"}"
     mkdir -p "$share"
@@ -221,13 +229,15 @@ install_tree() {
         [ -L "$tree" ] || [ ! -e "$tree" ] || die "$tree is a real directory: remove it first (sudo rm -r $tree)"
         ln -sfn "$src" "$tree"
         say "  linked to $src"
+        say "  ${dim}dev mode: the shell and the login screen run code from this checkout, for every user${plain}"
     else
         # the new tree is made beside the old one, then swapped in: a running shell never sees half of it
         rm -rf "$tree.new"
         mkdir "$tree.new"
         for item in $runtime; do
-            cp -a "$src/$item" "$tree.new/"
+            copy_tree "$src/$item" "$tree.new/"
         done
+        chmod 755 "$tree.new"
         rm -rf "$tree"   # (a link to a checkout from --dev: only the link goes)
         mv "$tree.new" "$tree"
         say "  copied ($(cat "$src/VERSION" 2>/dev/null || echo '?'))"
@@ -237,7 +247,8 @@ install_tree() {
 # The Line UI, from a checkout: copied, or with --dev linked so that what is edited there is live too
 install_ui() {
     qml=$(qml_dir)
-    if [ -f "$qml/TheLine/Ui/qmldir" ] && [ -z "$ui" ]; then
+    # (a link left by --dev is replaced by a copy: it points into a checkout)
+    if [ -f "$qml/TheLine/Ui/qmldir" ] && [ -z "$ui" ] && { [ "$mode" = dev ] || [ ! -L "$qml/TheLine" ]; }; then
         return 0
     fi
     from=$(ui_source) || return 0
@@ -249,10 +260,12 @@ install_ui() {
         say "  linked to $from/TheLine"
     else
         rm -rf "$qml/TheLine.new"
-        cp -a "$from/TheLine" "$qml/TheLine.new"
-        # TheLine.Core lives in the same directory: it stays
-        if [ -d "$qml/TheLine/Core" ] && [ ! -L "$qml/TheLine" ]; then
-            cp -a "$qml/TheLine/Core" "$qml/TheLine.new/Core"
+        copy_tree "$from/TheLine" "$qml/TheLine.new"
+        # TheLine.Core lives in the same directory: it stays (-L: a link into a build, from --dev, becomes a copy)
+        if [ -d "$qml/TheLine/Core" ]; then
+            rm -rf "$qml/TheLine.new/Core"
+            cp -RL "$qml/TheLine/Core" "$qml/TheLine.new/Core"
+            chmod -R u=rwX,go=rX "$qml/TheLine.new/Core"
         fi
         rm -rf "$qml/TheLine"   # (a link to a checkout from --dev: only the link goes)
         mv "$qml/TheLine.new" "$qml/TheLine"
@@ -268,6 +281,8 @@ install_files() {
     else
         put 755 "$src/session/the-line-session" "$bin/the-line-session"
     fi
+    # the helper polkit runs as root is a copy of its own, root's, even in dev mode (its path is in the polkit policy)
+    put 755 "$src/session/the-line-settings-helper" "$libexec/the-line-settings-helper"
     put 644 "$src/session/the-line.desktop" "$share/wayland-sessions/the-line.desktop"
     put 644 "$src/session/the-line-settings.desktop" "$share/applications/the-line-settings.desktop"
     put 644 "$src/session/the-line-session.target" "$dest/usr/lib/systemd/user/the-line-session.target"
@@ -306,7 +321,11 @@ uninstall() {
         mv -f "$greetd.before-the-line" "$greetd"
         say "  login screen: $greetd is back as it was"
     fi
-    rm -rf "$tree" "$tree.new"
+    rm -rf "$tree" "$tree.new" "$libexec"
+    if [ -z "$dest" ] && [ -L "$(qml_dir)/TheLine" ]; then
+        rm -f "$(qml_dir)/TheLine"
+        say "  the link from --dev to the UI in a checkout is removed"
+    fi
     rm -f "$bin/the-line-session" "$share/wayland-sessions/the-line.desktop" "$dest/usr/lib/systemd/user/the-line-session.target" "$dest/etc/xdg/the-line-mimeapps.list" "$share/applications/the-line-settings.desktop" \
         "$share/polkit-1/actions/org.kira.the-line.settings.policy"
     rm -f "$share"/icons/hicolor/*/apps/the-line-settings.png
