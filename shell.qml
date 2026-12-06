@@ -41,6 +41,16 @@ ShellRoot {
     Alerts {}
     PowerKey {}
 
+    // A hand edit that left config.json invalid: nothing is written over it (Config keeps a copy in config.json.bad).
+    Connections {
+        target: Config
+
+        function onBrokenChanged() {
+            if (Config.broken)
+                LineState.alert("config.json", "has a mistake, changes are not saved", Theme.error, 3);
+        }
+    }
+
     // A battery about to die: a notification at 20 % and 15 %, an urgent one at 10 % and 5 %, and under 20 % the whole line
     // flashes coral (twice, three times from 10 %) for every percent lost. Plugging in starts over.
     property int batteryWarned: 100

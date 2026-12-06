@@ -151,11 +151,84 @@ Singleton {
         set("reduceMotion", value);
     }
 
+    // ------------------------------------------------------------------ writing
+    // The shell and the settings app both write this file. Each used to write its whole copy of it, so a toggle in one was
+    // undone by the other's next write, and a file with a typo was replaced by the defaults of every key. Now only the keys
+    // that were changed are written, merged into what the file holds at that moment, and a file that is not valid JSON is
+    // never written over (it is copied to config.json.bad first, and `broken` is set until it is fixed).
+    property var pending: ({})       // key -> value, set here and not in the file yet
+    property bool broken: false
+
+    function hasPending() {
+        return Object.keys(pending).length > 0;
+    }
+
+    // The file as it is now, an object; {} when there is none, null when it is not valid JSON.
+    function readNow() {
+        reader.reload();
+        let text = "";
+        try {
+            text = reader.text();
+        } catch (e) {}
+        if (text.trim() === "")
+            return {};
+        try {
+            const parsed = JSON.parse(text);
+            if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed))
+                return parsed;
+        } catch (e) {}
+        return null;
+    }
+
+    function setBroken(on) {
+        if (on === broken)
+            return;
+        broken = on;
+        if (on) {
+            console.warn("config.json is not valid JSON: changes are not saved until it is fixed (a copy is in config.json.bad)");
+            Quickshell.execDetached(["cp", "-f", file.path, file.path + ".bad"]);
+        }
+    }
+
+    // The file was changed from outside, or is just loaded: is it valid, and has what waited for a fixed file now a place?
+    function check() {
+        const now = readNow();
+        setBroken(now === null);
+        if (now !== null && hasPending())
+            writeTimer.restart();
+    }
+
+    function write() {
+        if (!hasPending())
+            return;
+        const current = readNow();
+        if (current === null) {
+            setBroken(true);
+            return;
+        }
+        setBroken(false);
+        Object.assign(current, pending);
+        pending = {};
+        file.setText(JSON.stringify(current, null, 4) + "\n");
+    }
+
+    // Everything that waits is done now: the settings app quits right after a change, long before its timers fire.
+    function flush() {
+        writeTimer.stop();
+        write();
+        for (const t of [applyClipboard, applyIdle, applyAccent, applyTheme, applyKeys, applyInput, applyWorkspaces]) {
+            if (t.running) {
+                t.stop();
+                t.triggered();
+            }
+        }
+    }
+
     // A dragged slider sets a key on every pixel: the file is written once the drag pauses (well before the apply timers).
     Timer {
         id: writeTimer
         interval: 60
-        onTriggered: file.writeAdapter()
+        onTriggered: root.write()
     }
 
     // Any key of the file (the settings app writes through this).
@@ -163,6 +236,7 @@ Singleton {
         if (adapter[key] === value)
             return;
         adapter[key] = value;
+        pending[key] = value;
         writeTimer.restart();
         if (key === "idleDim" || key === "idleLock" || key === "idleSuspend")
             applyIdle.restart();
@@ -181,13 +255,28 @@ Singleton {
     // FileView does not create the directory.
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.config/the-line"])
 
+    // The file read again just before a write, apart from `file` so that the adapter is left alone.
+    FileView {
+        id: reader
+        path: file.path
+        blockAllReads: true
+        printErrors: false
+    }
+
     FileView {
         id: file
         path: Quickshell.env("HOME") + "/.config/the-line/config.json"
+        blockWrites: true   // a few hundred bytes: written before the app can quit
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
+        // (what waits to be written is newer than the file: reload once it is, from the write's own change)
+        onFileChanged: {
+            root.check();
+            if (!root.hasPending())
+                reload();
+        }
         onLoaded: root.loadedOnce = true
+        onSaveFailed: console.warn("config.json could not be written")
 
         adapter: JsonAdapter {
             id: adapter

@@ -49,6 +49,7 @@ ShellRoot {
                 visible = true;
                 view.quit();
             } else {
+                Config.flush();
                 Qt.quit();
             }
         }

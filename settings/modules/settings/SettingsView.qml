@@ -61,10 +61,12 @@ Item {
     // Closing waits for an applied change to be kept or to go back.
     function quit() {
         guard(() => {
-            if (Displays.pending)
+            if (Displays.pending) {
                 quitAfterKeep = true;
-            else
+            } else {
+                Config.flush();
                 Qt.quit();
+            }
         });
     }
 
@@ -72,8 +74,10 @@ Item {
         target: Displays
 
         function onPendingChanged() {
-            if (!Displays.pending && view.quitAfterKeep)
+            if (!Displays.pending && view.quitAfterKeep) {
+                Config.flush();
                 Qt.quit();
+            }
         }
     }
 
