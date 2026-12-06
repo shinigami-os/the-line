@@ -148,10 +148,11 @@ ShellRoot {
             Hyprland.refreshToplevels();
         }
     }
-    // And while a workspace counts as fullscreen, keep checking: a stale "fullscreen" would keep the line hidden
-    // until the next toggle. It heals within 2.5 s whatever missed the change.
+    // And while a workspace on show counts as fullscreen, keep checking: a stale "fullscreen" would keep the line hidden
+    // until the next toggle. It heals within 2.5 s whatever missed the change. (Only the workspaces on a screen: one with a
+    // maximized window on another workspace, out of sight, made this run for the whole session.)
     Timer {
-        running: Hyprland.workspaces.values.some(w => w.hasFullscreen)
+        running: Hyprland.monitors.values.some(m => m.activeWorkspace?.hasFullscreen ?? false)
         repeat: true
         interval: 2500
         onTriggered: {
