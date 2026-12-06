@@ -174,6 +174,10 @@ Item {
             }
             // A screen change waits to be kept: Enter keeps it, Esc goes back, wherever the keyboard is.
             if (Displays.pending && (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Escape)) {
+                if (event.isAutoRepeat) {
+                    event.accepted = true;
+                    return;
+                }
                 if (k === Qt.Key_Escape)
                     Displays.revert();
                 else
