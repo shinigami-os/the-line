@@ -40,6 +40,8 @@ ShellRoot {
 
     Alerts {}
     PowerKey {}
+    // (a service is made when first used: this one has to look for the keyboard's backlight before the first key press)
+    readonly property bool hasKbdBacklight: KbdBacklight.available
 
     // A hand edit that left config.json invalid: nothing is written over it (Config keeps a copy in config.json.bad).
     Connections {

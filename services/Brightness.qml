@@ -18,6 +18,17 @@ Singleton {
         const v = Math.max(0.01, Math.min(1, level));
         value = v;
         reader.expect(v);
+        apply(v);
+    }
+
+    // One brightnessctl at a time. A key held down asks for a new level every few milliseconds: the ones asked while it runs
+    // used to be dropped, now only the latest waits for it to finish.
+    property real wanted: -1
+    function apply(v) {
+        if (setter.running) {
+            wanted = v;
+            return;
+        }
         setter.command = ["brightnessctl", "-q", "set", Math.round(v * 100) + "%"];
         setter.running = true;
     }
@@ -38,6 +49,13 @@ Singleton {
 
     Process {
         id: setter
+        onExited: {
+            if (root.wanted >= 0) {
+                const v = root.wanted;
+                root.wanted = -1;
+                root.apply(v);
+            }
+        }
     }
 
     // Ignore the first reading.

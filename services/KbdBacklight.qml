@@ -19,11 +19,33 @@ Singleton {
     function step(direction) {
         if (!available)
             return;
+        // the level as it is now: Fn+Space on the keyboard changes it without telling anyone
+        level.reload();
+        const now = Number(level.text().trim());
+        if (!isNaN(now) && max > 0)
+            value = now / max;
         const stepValue = max <= 10 ? 1 / max : Config.levelStep / 100;
         value = Math.max(0, Math.min(1, value + direction * stepValue));
-        setter.command = ["brightnessctl", "-q", "-d", device, "set", Math.round(value * max).toString()];
-        setter.running = true;
+        apply(Math.round(value * max));
         LineState.showGauge("kbd", value);
+    }
+
+    // One brightnessctl at a time: only the latest level asked for while one runs is set after it.
+    property int wanted: -1
+    function apply(raw) {
+        if (setter.running) {
+            wanted = raw;
+            return;
+        }
+        setter.command = ["brightnessctl", "-q", "-d", device, "set", raw.toString()];
+        setter.running = true;
+    }
+
+    FileView {
+        id: level
+        path: root.device === "" ? "" : "/sys/class/leds/" + root.device + "/brightness"
+        blockAllReads: true
+        printErrors: false
     }
 
     Process {
@@ -46,5 +68,12 @@ Singleton {
 
     Process {
         id: setter
+        onExited: {
+            if (root.wanted >= 0) {
+                const raw = root.wanted;
+                root.wanted = -1;
+                root.apply(raw);
+            }
+        }
     }
 }

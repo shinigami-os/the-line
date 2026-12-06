@@ -64,7 +64,7 @@ Singleton {
         { id: "welcome", name: "The welcome story", about: "The Line told again, from the start", keywords: "tour intro tutorial help first run story hello",
           run: s => Welcome.start("all") },
         { id: "restart", name: "Restart the shell", about: "The Line starts again", bind: "The Line: restart the shell",
-          keywords: "reload quickshell", run: s => root.exec("pkill -f '^qs -p " + Config.shellRoot + "$'; pgrep -f '^/bin/sh .*/session/the-line-shell$' >/dev/null || " + Config.session("the-line-shell")) }
+          keywords: "reload quickshell", run: s => root.exec("pkill -u \"$(id -u)\" -f '^qs -p " + Config.shellRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$'; pgrep -f '^/bin/sh .*/session/the-line-shell$' >/dev/null || " + Config.session("the-line-shell")) }
     ]
 
     // The key a tool is on, as written on a key cap.
