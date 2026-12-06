@@ -48,7 +48,7 @@ Item {
             return stop();
         if (speakers) {
             step = "left";
-            left.running = true;
+            leftTone.running = true;
         } else if (!Sound.inputMuted) {
             step = "listen";
             meter.running = true;
@@ -59,8 +59,8 @@ Item {
         step = "";
         level = 0;
         peak = 0;
-        left.running = false;
-        right.running = false;
+        leftTone.running = false;
+        rightTone.running = false;
         meter.running = false;
     }
 
@@ -73,17 +73,17 @@ Item {
     }
 
     Process {
-        id: left
+        id: leftTone
         command: ["mpv", "--no-config", "--no-video", "--really-quiet", test.tone("left")]
         onExited: {
             if (test.step === "left") {
                 test.step = "right";
-                right.running = true;
+                rightTone.running = true;
             }
         }
     }
     Process {
-        id: right
+        id: rightTone
         command: ["mpv", "--no-config", "--no-video", "--really-quiet", test.tone("right")]
         onExited: if (test.step === "right")
             test.step = ""

@@ -41,7 +41,7 @@ Item {
         return false;
     }
 
-    function state(d) {
+    function deviceState(d) {
         if (d.pairing)
             return "pairing…";
         if (d.state === 2 || d.state === 3)   // BluetoothDeviceState.Connecting / Disconnecting
@@ -84,7 +84,7 @@ Item {
                 width: bt.width
                 name: modelData.name || modelData.address
                 detail: modelData.address
-                trailing: bt.state(modelData)
+                trailing: bt.deviceState(modelData)
                 trailingColor: modelData.connected ? Theme.accent : Theme.muted
                 lit: modelData.connected
                 under: bt.active && bt.cursor === index
