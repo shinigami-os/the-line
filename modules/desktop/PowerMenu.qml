@@ -46,7 +46,7 @@ CenterDialog {
             return;
         drain.stop();
         fillUp.from = hold;
-        fillUp.duration = Math.max(1, Math.round(Anim.d(700) * (1 - hold)));
+        fillUp.duration = Math.max(1, Math.round(Geometry.confirmHoldMs * (1 - hold)));
         fillUp.restart();
     }
 

@@ -62,10 +62,11 @@ Singleton {
 
     function flash(color, times) {
         flashColor = color ?? Theme.error;
-        flashLeft = Math.max(1, times ?? 2);
+        // with reduce motion on, one steady highlight instead of blinking
+        flashLeft = Anim.reduce ? 1 : Math.max(1, times ?? 2);
         flashScreen = Hyprland.focusedMonitor?.name ?? "";
         flashOn = true;
-        flashTimer.interval = Anim.d(200);
+        flashTimer.interval = Anim.reduce ? 3 * Geometry.flashOnMs : Geometry.flashOnMs;
         flashTimer.restart();
     }
 
@@ -93,7 +94,7 @@ Singleton {
 
     Timer {
         id: alertHold
-        interval: Anim.d(4500)
+        interval: Geometry.alertHoldMs
         onTriggered: root.alertName = ""
     }
 
@@ -105,10 +106,10 @@ Singleton {
                 root.flashLeft--;
                 if (root.flashLeft <= 0)
                     return;
-                interval = Anim.d(150);
+                interval = Geometry.flashOffMs;
             } else {
                 root.flashOn = true;
-                interval = Anim.d(200);
+                interval = Geometry.flashOnMs;
             }
             restart();
         }
