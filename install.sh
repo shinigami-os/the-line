@@ -327,6 +327,43 @@ install_files() {
     fi
 }
 
+# The lock screen's PAM services, root's own (the old ones lived in the user's home, where anything running as the user
+# could rewrite them). They ask the system's login stack when it has one (Debian: common-auth, Arch and Fedora:
+# system-auth), so the machine's policy (lockout, SSSD, LDAP) applies to the lock too. -auth: no complaint in the log
+# when howdy or fprintd isn't installed. A file an administrator edited (our first line removed) is left as it is.
+pam_mark="Written by The Line"
+write_pam() { # write_pam <name> <lines>
+    f="$dest/etc/pam.d/$1"
+    if [ -e "$f" ] && ! grep -q "$pam_mark" "$f"; then
+        say "  $f is not ours, left as it is"
+        return
+    fi
+    mkdir -p "$dest/etc/pam.d"
+    printf '%s\n' "$2" > "$f.new" && chmod 644 "$f.new" && mv -f "$f.new" "$f"
+}
+install_pam() {
+    step "Writing the lock screen's PAM services"
+    if [ -e /etc/pam.d/common-auth ]; then
+        auth="auth     include  common-auth"
+        account="account  include  common-account"
+    elif [ -e /etc/pam.d/system-auth ]; then
+        auth="auth     include  system-auth"
+        account="account  include  system-auth"
+    else
+        auth="auth     required  pam_unix.so"
+        account="account  required  pam_unix.so"
+    fi
+    write_pam the-line-lock "# $pam_mark (install.sh). The lock screen asks for the password with the system's own stack.
+$auth
+$account"
+    write_pam the-line-lock-bio "# $pam_mark (install.sh). The lock screen with a face (howdy) or a fingerprint first: 'sufficient', if they
+# don't know you the password is still asked. The lock screen offers them only when they are installed and set up.
+-auth    sufficient  pam_howdy.so
+-auth    sufficient  pam_fprintd.so
+$auth
+$account"
+}
+
 install_cursor() {
     step "Drawing The Line's cursor theme"
     if python3 -I -c 'import PIL' 2>/dev/null; then
@@ -356,6 +393,9 @@ uninstall() {
     fi
     rm -f "$bin/the-line-session" "$share/wayland-sessions/the-line.desktop" "$dest/usr/lib/systemd/user/the-line-session.target" "$dest/etc/xdg/the-line-mimeapps.list" "$share/applications/the-line-settings.desktop" \
         "$share/polkit-1/actions/org.kira.the-line.settings.policy"
+    for f in the-line-lock the-line-lock-bio; do
+        ! grep -q "$pam_mark" "$dest/etc/pam.d/$f" 2>/dev/null || rm -f "$dest/etc/pam.d/$f"
+    done
     rm -f "$share"/icons/hicolor/*/apps/the-line-settings.png
     rm -rf "$share/icons/TheLine"
     say "  done. Your settings in ~/.config/the-line and the state in ~/.local/state/the-line were left alone."
@@ -390,6 +430,7 @@ fi
 [ -n "$dest" ] || install_ui
 install_tree
 install_files
+install_pam
 install_cursor
 [ -z "$greeter" ] || install_greeter
 

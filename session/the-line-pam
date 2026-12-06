@@ -1,15 +1,16 @@
 #!/bin/sh
-# The lock screen's PAM stacks (services/Lock.qml), in ~/.config/the-line/pam/ (no password needed to change them):
-#   the-line-password   the password only
-#   the-line            a face (howdy) and / or a fingerprint (fprintd) first, "sufficient": if they don't know you the
-#                       password is still asked; only what is installed and set up for you is in it
-# Written again at each login and each lock. A file you edit yourself (the "Written by The Line" line removed) is kept as
-# it is; its `# the-line: face` / `# the-line: fingerprint` comments say what the lock screen offers as a toggle.
-# Prints the biometric stack for the lock screen to read.
+# What the lock screen (services/Lock.qml) may offer, and which PAM stacks it asks. Prints, one per line:
+#   # the-line: system         the root-owned services /etc/pam.d/the-line-lock and the-line-lock-bio exist (install.sh
+#                              writes them): the lock asks those
+#   # the-line: face           a face (howdy) is set up for you
+#   # the-line: fingerprint    a fingerprint (fprintd) is set up for you
+# Only where the system services are missing (The Line updated without install.sh) it falls back to stacks of its own
+# in ~/.config/the-line/pam/, readable and writable by you only, written again at each login and each lock. That folder is
+# a weaker place to trust (anything running as you can change it): the system services are the way. A file there you
+# edit yourself (the "Written by The Line" line removed) is kept as it is.
 dir="${THE_LINE_PAM_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/the-line/pam}"
 mark="Written by The Line"
 user=$(id -un)
-mkdir -p "$dir"
 
 # PAM finds a module by its name in its own folder; this asks whether the folder has it
 have_module() {
@@ -19,6 +20,22 @@ have_module() {
     done
     return 1
 }
+
+face=
+finger=
+have_module pam_howdy.so && [ -s "/etc/howdy/models/$user.dat" ] && face=1
+have_module pam_fprintd.so && command -v fprintd-list >/dev/null 2>&1 \
+    && fprintd-list "$user" 2>/dev/null | grep -q ' - #[0-9]' && finger=1
+
+if [ -e /etc/pam.d/the-line-lock ] && [ -e /etc/pam.d/the-line-lock-bio ]; then
+    echo "# the-line: system"
+    [ -n "$face" ] && echo "# the-line: face"
+    [ -n "$finger" ] && echo "# the-line: fingerprint"
+    exit 0
+fi
+
+umask 077
+mkdir -p "$dir"
 
 mine() {   # 0 when The Line may (re)write $1: absent, or still ours
     [ ! -e "$1" ] || grep -q "$mark" "$1"
@@ -33,11 +50,6 @@ if mine "$dir/the-line-password"; then
 fi
 
 if mine "$dir/the-line"; then
-    face=
-    finger=
-    have_module pam_howdy.so && [ -s "/etc/howdy/models/$user.dat" ] && face=1
-    have_module pam_fprintd.so && command -v fprintd-list >/dev/null 2>&1 \
-        && fprintd-list "$user" 2>/dev/null | grep -q ' - #[0-9]' && finger=1
     {
         echo "# $mark (session/the-line-pam). The lock screen's stack with a face and / or a fingerprint first."
         [ -n "$face" ] && echo "# the-line: face"
@@ -49,4 +61,5 @@ if mine "$dir/the-line"; then
     } > "$dir/the-line.new" && mv "$dir/the-line.new" "$dir/the-line"
 fi
 
+echo "# the-line: legacy"
 cat "$dir/the-line"
