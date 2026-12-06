@@ -56,7 +56,7 @@ Singleton {
           keywords: "ocr tesseract read", run: s => root.exec("grim -g \"$(slurp)\" - | tesseract - - | wl-copy") },
         { id: "qr", name: "Scan a QR code", about: "an area of the screen, the text copied", bind: "Screenshots and tools: Scan a QR code on the screen (copied)",
           keywords: "qr code scan opencv link", run: s => root.exec(Config.session("the-line-qr")) },
-        { id: "record", name: "Record an area", about: "to ~/Videos/Recordings, again to stop", bind: "Screenshots and tools: Record an area (again to stop)",
+        { id: "record", name: "Record an area", about: "to Videos/Recordings, again to stop", bind: "Screenshots and tools: Record an area (again to stop)",
           keywords: "video screencast wf-recorder", run: s => root.exec(Config.session("the-line-record")) },
         { id: "lock", name: "Lock", about: "the screens", bind: "Session: Lock", keywords: "screen password", run: s => Lock.lock() },
         { id: "power", name: "Power menu", about: "log out, suspend, restart, power off", bind: "The Line: power menu",

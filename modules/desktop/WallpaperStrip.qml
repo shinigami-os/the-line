@@ -452,7 +452,7 @@ Item {
             width: Math.min(implicitWidth, strip.width - 64)
             elide: Text.ElideMiddle
             textFormat: Text.StyledText
-            text: strip.lanes.length === 0 ? "No wallpaper found in ~/Pictures/Wallpapers"
+            text: strip.lanes.length === 0 ? "No wallpaper found in Pictures/Wallpapers"
                 : Rich.safe(strip.picked.split("/").pop()) + (strip.picked === strip.inUse ? "<font color=\"" + Theme.muted + "\">  ·  in use</font>" : "")
                     + "<font color=\"" + Theme.muted + "\">  ·  " + (strip.cursor + 1) + " / " + strip.files.length + "</font>"
             font.family: Theme.fontMono

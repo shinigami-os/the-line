@@ -1,7 +1,9 @@
 #!/bin/sh
-# Screen recording, SUPER+ALT+R: pick an area, it records to ~/Videos/Recordings; again to stop.
+# Screen recording, SUPER+ALT+R: pick an area, it records to Videos/Recordings; again to stop.
 # A notification says when it starts and when it stops (with where the file is), so a recording is never forgotten.
-dir="$HOME/Videos/Recordings"
+videos=$(xdg-user-dir VIDEOS 2>/dev/null)
+case "$videos" in "" | "$HOME") videos="$HOME/Videos" ;; esac
+dir="$videos/Recordings"
 alert="${THE_LINE_DIR:-/usr/share/the-line}/session/the-line-alert"
 
 notify() {
