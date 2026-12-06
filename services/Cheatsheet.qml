@@ -28,8 +28,14 @@ Singleton {
     ].filter(t => t.groups.length > 0)
 
     function refresh() {
-        if (!binds.running)
-            binds.running = true;
+        HyprIpc.json("j/binds", reply => {
+            try {
+                if (reply)
+                    root.buildDesktop(reply);
+            } catch (e) {
+                console.warn("cheatsheet: binds", e);
+            }
+        });
         if (!bindkey.running)
             bindkey.running = true;
         if (!yaziKeys.running)
@@ -139,20 +145,6 @@ Singleton {
                 out.push({ fingers: m[1], direction: m[2], text: gestureActions[m[3]] ?? m[3] });
         }
         return out;
-    }
-
-    Process {
-        id: binds
-        command: ["hyprctl", "binds", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.buildDesktop(JSON.parse(text));
-                } catch (e) {
-                    console.warn("cheatsheet: hyprctl binds", e);
-                }
-            }
-        }
     }
 
     FileView {

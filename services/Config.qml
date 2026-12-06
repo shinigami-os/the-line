@@ -127,7 +127,7 @@ Singleton {
     // The settings app shares this file; only the shell reloads, or Hyprland would reload twice.
     property bool loadedOnce: false
     readonly property bool inShell: Quickshell.appId !== "the-line-settings"
-    onWorkspaceScrollInvertedChanged: if (loadedOnce && inShell) Quickshell.execDetached(["hyprctl", "reload"])
+    onWorkspaceScrollInvertedChanged: if (loadedOnce && inShell) HyprIpc.send("reload")
     readonly property var screenFilter: {
         const env = Quickshell.env("THE_LINE_SCREENS");
         return env ? env.split(",") : adapter.screens;

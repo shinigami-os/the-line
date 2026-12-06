@@ -21,7 +21,7 @@ ShellRoot {
 
         function onPendingChanged() {
             if (Displays.pending)
-                Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ window = \"class:the-line-settings\" })"]);
+                HyprIpc.send("dispatch hl.dsp.focus({ window = \"class:the-line-settings\" })");
         }
     }
 
@@ -71,7 +71,7 @@ ShellRoot {
         function open(section: string): void {
             if (section !== "")
                 view.open(section);
-            Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ window = \"class:the-line-settings\" })"]);
+            HyprIpc.send("dispatch hl.dsp.focus({ window = \"class:the-line-settings\" })");
         }
     }
 }

@@ -94,27 +94,19 @@ Singleton {
 
     // The keys are read again each time the launcher opens (they can move in Settings > Shortcuts).
     function refresh() {
-        if (!binds.running)
-            binds.running = true;
+        HyprIpc.json("j/binds", reply => {
+            if (!reply)
+                return;
+            const map = {};
+            for (const b of reply) {
+                const d = b.description ?? "";
+                if (d !== "" && map[d] === undefined)
+                    map[d] = Cheatsheet.capsOf(b).join("+");
+            }
+            // the same keys again would re-evaluate every launcher row
+            if (JSON.stringify(map) !== JSON.stringify(root.keyOf))
+                root.keyOf = map;
+        });
     }
 
-    Process {
-        id: binds
-        command: ["hyprctl", "binds", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const map = {};
-                    for (const b of JSON.parse(text)) {
-                        const d = b.description ?? "";
-                        if (d !== "" && map[d] === undefined)
-                            map[d] = Cheatsheet.capsOf(b).join("+");
-                    }
-                    // the same keys again would re-evaluate every launcher row
-                    if (JSON.stringify(map) !== JSON.stringify(root.keyOf))
-                        root.keyOf = map;
-                } catch (e) {}
-            }
-        }
-    }
 }

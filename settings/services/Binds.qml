@@ -166,7 +166,7 @@ Singleton {
         error = "";
         heldCaps = [];
         capturing = true;
-        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.submap(\"the-line-keys\")"]);
+        HyprIpc.send("dispatch hl.dsp.submap(\"the-line-keys\")");
         // Out of the submap in 15 s whatever happens to the app; then a bind works again.
         Quickshell.execDetached(["sh", "-c", "sleep 15; [ \"$(hyprctl submap)\" = the-line-keys ] && hyprctl dispatch 'hl.dsp.submap(\"reset\")'"]);
         captureLimit.restart();
@@ -177,7 +177,7 @@ Singleton {
             return;
         capturing = false;
         captureLimit.stop();
-        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.submap(\"reset\")"]);
+        HyprIpc.send("dispatch hl.dsp.submap(\"reset\")");
     }
 
     Timer {
@@ -288,7 +288,7 @@ Singleton {
         id: hyprReload
         interval: 300
         onTriggered: {
-            Quickshell.execDetached(["hyprctl", "reload"]);
+            HyprIpc.send("reload");
             refreshSoon.restart();
         }
     }
@@ -296,9 +296,17 @@ Singleton {
     // ------------------------------------------------------------------ reading Hyprland
 
     function refresh() {
-        if (!bindsProc.running)
-            bindsProc.running = true;
+        HyprIpc.json("j/binds", reply => {
+            if (!reply)
+                return;
+            root.binds = reply.filter(b => b.submap === "").map(b => ({
+                combo: root.comboOf(b), desc: b.description ?? "", mouse: b.mouse
+            })).filter(b => !b.combo.endsWith("+") && b.combo !== "");
+            root.buildLine();
+        });
     }
+
+    Component.onCompleted: refresh()
 
     Timer {
         id: refreshSoon
@@ -314,21 +322,4 @@ Singleton {
         }
     }
 
-    Process {
-        id: bindsProc
-        running: true
-        command: ["hyprctl", "binds", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.binds = JSON.parse(text).filter(b => b.submap === "").map(b => ({
-                        combo: root.comboOf(b), desc: b.description ?? "", mouse: b.mouse
-                    })).filter(b => !b.combo.endsWith("+") && b.combo !== "");
-                    root.buildLine();
-                } catch (e) {
-                    console.warn("keys:", e);
-                }
-            }
-        }
-    }
 }

@@ -25,8 +25,10 @@ Singleton {
     readonly property string rulesPath: Quickshell.env("HOME") + "/.config/the-line/hypr/floating.lua"
 
     function toggle() {
-        if (!active.running)
-            active.running = true;
+        HyprIpc.json("j/activewindow", win => {
+            if (win && win.address)
+                root.apply(win);
+        });
     }
 
     // Settings > Workspaces: forget an app, its next window opens tiled.
@@ -126,59 +128,51 @@ Singleton {
     function maybeReload(cls) {
         if (dirty) {
             dirty = false;
-            Quickshell.execDetached(["hyprctl", "reload"]);
+            HyprIpc.send("reload");
         }
     }
 
     // The focused window, fresh from Hyprland.
-    Process {
-        id: active
-        command: ["hyprctl", "-j", "activewindow"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const win = JSON.parse(text);
-                    if (win && win.address)
-                        root.apply(win);
-                } catch (e) {}
-            }
-        }
-    }
 
     // Keep the remembered apps' size and place up to date while they float (moved or resized by hand).
-    Process {
-        id: clients
-        command: ["hyprctl", "-j", "clients"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let changed = false;
-                const m = Object.assign({}, root.memory);
-                try {
-                    for (const c of JSON.parse(text)) {
-                        if (!c.floating || m[c.class] === undefined || c.fullscreen)
-                            continue;
-                        const mon = root.monitorOf(c.monitor);
-                        const g = { w: c.size[0], h: c.size[1], x: c.at[0] - (mon?.x ?? 0), y: c.at[1] - (mon?.y ?? 0) };
-                        const o = m[c.class];
-                        if (o.w !== g.w || o.h !== g.h || o.x !== g.x || o.y !== g.y) {
-                            m[c.class] = g;
-                            changed = true;
-                        }
+    function follow() {
+        if (followBusy)
+            return;
+        followBusy = true;
+        HyprIpc.json("j/clients", clientList => {
+            followBusy = false;
+            if (!clientList)
+                return;
+            let changed = false;
+            const m = Object.assign({}, root.memory);
+            try {
+                for (const c of clientList) {
+                    if (!c.floating || m[c.class] === undefined || c.fullscreen)
+                        continue;
+                    const mon = root.monitorOf(c.monitor);
+                    const g = { w: c.size[0], h: c.size[1], x: c.at[0] - (mon?.x ?? 0), y: c.at[1] - (mon?.y ?? 0) };
+                    const o = m[c.class];
+                    if (o.w !== g.w || o.h !== g.h || o.x !== g.x || o.y !== g.y) {
+                        m[c.class] = g;
+                        changed = true;
                     }
-                } catch (e) {}
-                if (changed) {
-                    root.memory = m;
-                    root.sizes = Object.assign({}, root.sizes, m);
-                    root.save(false);
                 }
+            } catch (e) {}
+            if (changed) {
+                root.memory = m;
+                root.sizes = Object.assign({}, root.sizes, m);
+                root.save(false);
             }
-        }
+        });
     }
+
+    property bool followBusy: false
+
     Timer {
         running: Object.keys(root.memory).length > 0
         repeat: true
         interval: 3000
-        onTriggered: if (!clients.running) clients.running = true
+        onTriggered: root.follow()
     }
 
     Connections {

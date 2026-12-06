@@ -330,7 +330,7 @@ Singleton {
     Timer {
         id: spread
         interval: 1500   // after Hyprland's reload, if there is one
-        onTriggered: Quickshell.execDetached(["hyprctl", "dispatch", "function() the_line_spread_workspaces() end"])
+        onTriggered: HyprIpc.send("dispatch function() the_line_spread_workspaces() end")
     }
 
     function keep() {
@@ -389,53 +389,49 @@ Singleton {
     // ------------------------------------------------------------------ reading Hyprland
 
     function refresh() {
-        if (!reader.running)
-            reader.running = true;
+        HyprIpc.json("j/monitors all", reply => {
+            if (reply)
+                root.read(reply);
+        });
     }
+
+    function read(raw) {
+        try {
+            const list = raw.map(m => ({
+                name: m.name, desc: (m.make + " " + m.model).trim() || m.description,
+                w: m.width, h: m.height, hz: Number(m.refreshRate).toFixed(2), x: m.x, y: m.y, scale: m.scale,
+                transform: m.transform, disabled: m.disabled,
+                mirror: raw.find(o => String(o.id) === m.mirrorOf)?.name ?? "",
+                // sharpest first, then fastest; each mode once
+                modes: (m.availableModes ?? []).map(t => t.match(/^(\d+)x(\d+)@([\d.]+)Hz$/)).filter(x => x)
+                    .map(x => ({ w: Number(x[1]), h: Number(x[2]), hz: Number(x[3]).toFixed(2) }))
+                    .filter((x, i, all) => all.findIndex(o => o.w === x.w && o.h === x.h && o.hz === x.hz) === i)
+                    .sort((a, b) => b.w * b.h - a.w * a.h || Number(b.hz) - Number(a.hz))
+            })).sort((a, b) => a.disabled - b.disabled || a.x - b.x || a.y - b.y);
+            // while a change waits, or is only drawn, the plan stays what was asked
+            if (!root.pending) {
+                const keepPlan = root.dirty && !root.resync;
+                // the same list again would rebuild every screen's delegates (and cancel a drag in progress)
+                const same = JSON.stringify(list) === JSON.stringify(root.live);
+                if (!same)
+                    root.live = list;
+                if (!keepPlan && (!same || root.resync))
+                    root.screens = list;
+                root.resync = false;
+            }
+            if (!list.some(s => s.name === root.selected))
+                root.selected = list.find(s => s.name === Config.primaryScreen)?.name ?? list[0]?.name ?? "";
+        } catch (e) {
+            console.warn("displays:", e);
+        }
+    }
+
+    Component.onCompleted: refresh()
 
     Timer {
         id: refreshSoon
         interval: 1200   // once Hyprland has reloaded
         onTriggered: root.refresh()
-    }
-
-    Process {
-        id: reader
-        running: true
-        command: ["hyprctl", "monitors", "all", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const raw = JSON.parse(text);
-                    const list = raw.map(m => ({
-                        name: m.name, desc: (m.make + " " + m.model).trim() || m.description,
-                        w: m.width, h: m.height, hz: Number(m.refreshRate).toFixed(2), x: m.x, y: m.y, scale: m.scale,
-                        transform: m.transform, disabled: m.disabled,
-                        mirror: raw.find(o => String(o.id) === m.mirrorOf)?.name ?? "",
-                        // sharpest first, then fastest; each mode once
-                        modes: (m.availableModes ?? []).map(t => t.match(/^(\d+)x(\d+)@([\d.]+)Hz$/)).filter(x => x)
-                            .map(x => ({ w: Number(x[1]), h: Number(x[2]), hz: Number(x[3]).toFixed(2) }))
-                            .filter((x, i, all) => all.findIndex(o => o.w === x.w && o.h === x.h && o.hz === x.hz) === i)
-                            .sort((a, b) => b.w * b.h - a.w * a.h || Number(b.hz) - Number(a.hz))
-                    })).sort((a, b) => a.disabled - b.disabled || a.x - b.x || a.y - b.y);
-                    // while a change waits, or is only drawn, the plan stays what was asked
-                    if (!root.pending) {
-                        const keepPlan = root.dirty && !root.resync;
-                        // the same list again would rebuild every screen's delegates (and cancel a drag in progress)
-                        const same = JSON.stringify(list) === JSON.stringify(root.live);
-                        if (!same)
-                            root.live = list;
-                        if (!keepPlan && (!same || root.resync))
-                            root.screens = list;
-                        root.resync = false;
-                    }
-                    if (!list.some(s => s.name === root.selected))
-                        root.selected = list.find(s => s.name === Config.primaryScreen)?.name ?? list[0]?.name ?? "";
-                } catch (e) {
-                    console.warn("displays:", e);
-                }
-            }
-        }
     }
 
     // A screen plugged in or out.
