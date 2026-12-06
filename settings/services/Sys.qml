@@ -70,9 +70,42 @@ Singleton {
         else if (key === "chargeLimit")
             run(["charge-limit", String(value)]);
         else if (key === "lidAction")
-            run(["power-keys", "lid", value]);
+            choose("lid", value);
         else if (key === "sleepKey")
-            run(["power-keys", "sleep", value]);
+            choose("sleep", value);
+    }
+
+    // ← → on a choice steps through it: each step would ask for the password. The row shows the choice at once, and the helper
+    // is asked once, for the one the steps stopped on (like the charge limit).
+    property var chosen: ({})
+    function choose(which, value) {
+        if (which === "lid")
+            lidAction = value;
+        else
+            sleepKey = value;
+        chosen[which] = value;
+        choiceTimer.restart();
+    }
+
+    Timer {
+        id: choiceTimer
+        interval: 900
+        onTriggered: root.runChosen()
+    }
+
+    function runChosen() {
+        const which = Object.keys(chosen)[0];
+        if (which === undefined)
+            return;
+        if (helperProc.running) {
+            choiceTimer.restart();   // one at a time: the next one once this is done
+            return;
+        }
+        const value = chosen[which];
+        delete chosen[which];
+        run(["power-keys", which, value]);
+        if (Object.keys(chosen).length > 0)
+            choiceTimer.restart();
     }
 
     function refresh() {
