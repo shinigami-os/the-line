@@ -4,7 +4,8 @@ import Quickshell
 import qs.services
 
 // Settings > Appearance > Wallpaper: thumbnails of The Line's wallpapers (assets/wallpapers), Kira's, and yours
-// (~/Pictures/Wallpapers, ~/.local/share/wallpapers): pictures, animated GIFs and videos (mp4, webm, mkv, mov).
+// (~/Pictures/Wallpapers, ~/.local/share/wallpapers): pictures, animated GIFs and videos (mp4, webm, mkv, mov), then the
+// living ones that add-ons draw ("addon:<id>", their thumbnail).
 // With several screens, a line on top picks where it goes: every screen, or one (its own wallpaper).
 // ←→ (and ↑↓ inside the grid) move the cursor, Enter sets it, Tab / Shift+Tab change the screen; a click sets it at once.
 Item {
@@ -12,7 +13,7 @@ Item {
 
     property bool active: false
     property int cursor: 0
-    readonly property var files: Wallpapers.files
+    readonly property var files: Wallpapers.files.concat(Addons.wallpapers.map(m => "addon:" + m.id))
     property string screen: ""     // "" = every screen
     readonly property var screens: [""].concat(Quickshell.screens.map(s => s.name))
     readonly property string shownPath: screen === "" ? Config.wallpaper : Config.wallpaperFor(screen)
@@ -155,7 +156,8 @@ Item {
                 Image {
                     anchors.fill: parent
                     anchors.margins: 3
-                    source: thumb.kind !== "video" ? "file://" + thumb.modelData
+                    source: thumb.kind === "addon" ? (Addons.thumbnail(Config.addonOf(thumb.modelData)) !== "" ? "file://" + Addons.thumbnail(Config.addonOf(thumb.modelData)) : "")
+                        : thumb.kind !== "video" ? "file://" + thumb.modelData
                         : Frames.have[thumb.modelData] ? "file://" + Frames.of(thumb.modelData) : ""
                     sourceSize.width: picker.thumbW * 2
                     sourceSize.height: picker.thumbH * 2
@@ -171,7 +173,7 @@ Item {
 
                 // Moving ones say so, in a corner.
                 KindBadge {
-                    kind: thumb.kind
+                    kind: thumb.kind === "addon" ? "live" : thumb.kind
                     x: 8
                     y: parent.height - height - 8
                 }

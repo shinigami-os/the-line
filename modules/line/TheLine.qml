@@ -373,6 +373,7 @@ Scope {
             // The wallpaper picker's preview: behind the line and the tiles.
             WallpaperPreview {
                 anchors.fill: parent
+                screenName: root.screenName
                 open: wallStrip.open
                 path: wallStrip.picked
             }

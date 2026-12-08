@@ -9,7 +9,8 @@ import qs.services
 // wallpapers hang under it on ticks, like the workspace numerals under the top line. The accent marker stays in the
 // middle of the line and the strip slides under it: the wallpaper under the marker is the picked one, and the whole
 // screen shows it behind the line and the tiles (WallpaperPreview) before anything is set.
-// Two lines: the pictures on the first, the moving ones (GIFs, videos) on the second; each keeps its own place.
+// Lines: the pictures, the moving ones (GIFs, videos), and the living ones (add-ons' wallpapers, "addon:<id>"); each keeps
+// its own place.
 // ←→ pick · ↑↓ pictures / moving · Tab: which screen it goes to (every screen, or one) · Enter sets it · Esc leaves it
 // as it was. The mouse: wheel to pick, click a wallpaper to pick it, click the picked one to set it, click above to leave.
 Item {
@@ -26,10 +27,11 @@ Item {
     // The two lines: pictures, then the moving ones. A line with nothing on it is not drawn.
     readonly property var lanes: [
         { name: "Pictures", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) === "still") },
-        { name: "GIFs and videos", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) !== "still") }
+        { name: "GIFs and videos", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) !== "still") },
+        { name: "Living", files: Addons.wallpapers.map(m => "addon:" + m.id) }
     ].filter(l => l.files.length > 0)
     property int lane: 0
-    property var cursors: [0, 0]
+    property var cursors: [0, 0, 0]
     readonly property var files: lanes[lane]?.files ?? []
     readonly property int cursor: cursors[lane] ?? 0
     readonly property string picked: files[cursor] ?? ""
@@ -55,7 +57,7 @@ Item {
 
     // Opens on the line and the place of the wallpaper in use.
     function placeOn(path) {
-        const c = [0, 0];
+        const c = [0, 0, 0];
         let l = 0;
         lanes.forEach((ln, i) => {
             const at = ln.files.indexOf(path);
@@ -382,7 +384,8 @@ Item {
                                 Image {
                                     anchors.fill: parent
                                     anchors.margins: 1
-                                    source: !thumb.near ? "" : thumb.kind !== "video" ? "file://" + thumb.modelData
+                                    source: !thumb.near ? "" : thumb.kind === "addon" ? (Addons.thumbnail(Config.addonOf(thumb.modelData)) !== "" ? "file://" + Addons.thumbnail(Config.addonOf(thumb.modelData)) : "")
+                                        : thumb.kind !== "video" ? "file://" + thumb.modelData
                                         : Frames.have[thumb.modelData] ? "file://" + Frames.of(thumb.modelData) : ""
                                     sourceSize.width: strip.thumbW * 2
                                     sourceSize.height: strip.thumbH * 2
@@ -398,7 +401,7 @@ Item {
 
                                 // Moving ones say so, in a corner.
                                 KindBadge {
-                                    kind: thumb.kind
+                                    kind: thumb.kind === "addon" ? "live" : thumb.kind
                                     x: 7
                                     y: parent.height - height - 7
                                 }
@@ -453,7 +456,7 @@ Item {
             elide: Text.ElideMiddle
             textFormat: Text.StyledText
             text: strip.lanes.length === 0 ? "No wallpaper found in Pictures/Wallpapers"
-                : Rich.safe(strip.picked.split("/").pop()) + (strip.picked === strip.inUse ? "<font color=\"" + Theme.muted + "\">  ·  in use</font>" : "")
+                : Rich.safe(Config.wallpaperKind(strip.picked) === "addon" ? Addons.label(Config.addonOf(strip.picked)) : strip.picked.split("/").pop()) + (strip.picked === strip.inUse ? "<font color=\"" + Theme.muted + "\">  ·  in use</font>" : "")
                     + "<font color=\"" + Theme.muted + "\">  ·  " + (strip.cursor + 1) + " / " + strip.files.length + "</font>"
             font.family: Theme.fontMono
             font.pixelSize: 11
