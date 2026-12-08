@@ -240,6 +240,12 @@ Item {
                         }
                     }
                 }
+
+                HintCap {
+                    visible: strip.screens.length > 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: "tab"
+                }
             }
 
             Text {
@@ -342,6 +348,11 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                     }
                 }
+            }
+
+            HintCap {
+                anchors.verticalCenter: parent.verticalCenter
+                label: "↑↓"
             }
         }
 
