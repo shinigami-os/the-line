@@ -181,11 +181,11 @@ hl.layer_rule({ match = { namespace = "^the-line" }, no_anim = true })
 
 ------------- Workspaces across screens -------------
 -- The ten workspaces are shared out evenly: each screen starts on its own one, from left to right
--- (2 screens: 1 and 5; 3 screens: 1, 4 and 7). The main screen goes first: Settings > Displays
+-- (1 screen: 1; 2 screens: 1 and 5; 3 screens: 1, 4 and 7). The main screen goes first: Settings > Displays
 -- ("primaryScreen" in config.json), or `primary_monitor = "DP-2"` in custom.lua.
 -- Global: Settings runs it again when the main screen changes.
 
-function the_line_spread_workspaces()
+local function the_line_screens()
     local setting = the_line_text("primaryScreen", "")
     local primary = setting ~= "" and setting or primary_monitor
     local monitors = hl.get_monitors()
@@ -195,27 +195,60 @@ function the_line_spread_workspaces()
         if a.x ~= b.x then return a.x < b.x end
         return a.y < b.y
     end)
-    local count = #monitors
+    return monitors
+end
+
+local function the_line_first_workspace(i, count)
+    return 1 + math.floor((i - 1) * 9 / count)
+end
+
+-- Each screen's own workspace is its default. Also made when the config is read (end of this file, once custom.lua has
+-- said which screen is the main one): a reload throws the rules away, and the spread below only ran at login.
+local function the_line_workspace_rules()
+    local monitors = the_line_screens()
     for i, m in ipairs(monitors) do
-        local ws = 1 + math.floor((i - 1) * 9 / count)
-        hl.workspace_rule({ workspace = tostring(ws), monitor = m.name, default = true })
-        hl.dispatch(hl.dsp.focus({ monitor = m.name }))
-        hl.dispatch(hl.dsp.focus({ workspace = ws }))
+        hl.workspace_rule({ workspace = tostring(the_line_first_workspace(i, #monitors)), monitor = m.name, default = true })
     end
-    if count > 0 then
+    return monitors
+end
+
+-- Shows `ws` on `monitor`. A workspace that already lives on another screen stays there when it is only focused (the
+-- focus would go to that screen instead), so it is moved to this one first.
+local function the_line_show_workspace(monitor, ws)
+    hl.dispatch(hl.dsp.focus({ monitor = monitor }))
+    hl.dispatch(hl.dsp.workspace.move({ workspace = ws, monitor = monitor }))
+    hl.dispatch(hl.dsp.focus({ workspace = ws }))
+end
+
+function the_line_spread_workspaces()
+    local monitors = the_line_workspace_rules()
+    for i, m in ipairs(monitors) do
+        the_line_show_workspace(m.name, the_line_first_workspace(i, #monitors))
+    end
+    if #monitors > 0 then
         hl.dispatch(hl.dsp.focus({ monitor = monitors[1].name }))
     end
 end
 
--- A screen plugged in or out afterwards: only the new one is dealt with (the first workspace nobody is showing), and the
--- focus goes back to where it was. Sharing everything out again at each hotplug put every screen back on its first
--- workspace and took the keyboard away from the window you were typing in.
+-- Screens showing up while the session starts (one on the other graphics card comes late): nothing is open yet, the
+-- whole spread is made again each time, so the result is the one above whatever the order they came in.
+-- A screen plugged in or out later: only the new one is dealt with (its own workspace, or the first one nobody is
+-- showing), and the focus goes back to where it was. Sharing everything out again at each hotplug put every screen back
+-- on its first workspace and took the keyboard away from the window you were typing in.
+local booting_until = 0
 local known_monitors = {}
 for _, m in ipairs(hl.get_monitors()) do
     known_monitors[m.name] = true
 end
 
 function the_line_monitor_changed()
+    if os.time() < booting_until then
+        for _, m in ipairs(hl.get_monitors()) do
+            known_monitors[m.name] = true
+        end
+        the_line_spread_workspaces()
+        return
+    end
     local focused = hl.get_active_monitor()
     local present, shown = {}, {}
     for _, m in ipairs(hl.get_monitors()) do
@@ -229,17 +262,16 @@ function the_line_monitor_changed()
             known_monitors[name] = nil
         end
     end
-    for _, m in ipairs(hl.get_monitors()) do
+    local monitors = the_line_workspace_rules()
+    for i, m in ipairs(monitors) do
         if not known_monitors[m.name] then
             known_monitors[m.name] = true
-            local ws = 1
+            local ws = the_line_first_workspace(i, #monitors)
             while shown[ws] and ws < 10 do
                 ws = ws + 1
             end
             shown[ws] = true
-            hl.workspace_rule({ workspace = tostring(ws), monitor = m.name, default = true })
-            hl.dispatch(hl.dsp.focus({ monitor = m.name }))
-            hl.dispatch(hl.dsp.focus({ workspace = ws }))
+            the_line_show_workspace(m.name, ws)
         end
     end
     if focused then
@@ -253,6 +285,7 @@ hl.on("monitor.removed", the_line_monitor_changed)
 ------------- Startup -------------
 
 hl.on("hyprland.start", function()
+    booting_until = os.time() + 20
     the_line_spread_workspaces()
     hl.exec_cmd("if [ -d /run/systemd/system ]; then dbus-update-activation-environment --systemd --all; systemctl --user start the-line-session.target; else dbus-update-activation-environment --all; fi")
     hl.exec_cmd("hyprctl setcursor TheLine 24")
@@ -447,3 +480,4 @@ hl.window_rule({ match = { class = "^(howdy-gtk|init\\.py)$" }, float = true, op
 load_user("floating")   -- written by The Line: the apps you float, where you left them
 load_user("workspaces") -- written by The Line from config.json: apps that open on their workspace
 load_user("custom")
+the_line_workspace_rules()
