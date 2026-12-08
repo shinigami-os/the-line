@@ -9,7 +9,7 @@ import Quickshell.Hyprland
 Singleton {
     id: root
 
-    property string gaugeKind: ""   // "" | "vol" | "bri"
+    property string gaugeKind: ""   // "" | "vol" | "bri" | "kbd" | "addon" (showReadout)
     property real gaugeValue: 0     // 0..1, kept after the gauge hides so it fades out in place
 
     // Size of the toast the pulse draws around; the clock tile uses the same numbers.
@@ -47,6 +47,17 @@ Singleton {
 
     property bool pulseAround: false
     property real pulseMs: 0
+
+    // An add-on's value changed by one of its keys (Rinne's speed, play / pause): the clock tile gives way to its name and
+    // value, as for the volume. `level` (0 .. 1) draws the line's gauge too; -1 draws none.
+    property string readoutName: ""
+    property string readoutText: ""
+
+    function showReadout(name, text, level) {
+        readoutName = name;
+        readoutText = text;
+        showGauge("addon", level);
+    }
 
     function showGauge(kind, value) {
         gaugeKind = kind;

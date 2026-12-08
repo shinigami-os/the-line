@@ -27,8 +27,11 @@ Tile {
     // An alert (LineState.alert) takes the same place: what is wrong, and its value, in the alert's colour.
     readonly property bool alertShown: LineState.alertOn(screenName) && mode === "rest"
     readonly property bool levelShown: (LineState.gaugeKind !== "" || alertShown) && mode === "rest"
-    readonly property string levelName: alertShown ? LineState.alertName : ({ "vol": "Volume", "bri": "Brightness", "kbd": "Keyboard backlight" })[LineState.gaugeKind] ?? ""
-    readonly property string levelValue: alertShown ? LineState.alertDetail : LineState.gaugeKind === "vol" && Audio.muted ? "muted" : Math.round(LineState.gaugeValue * 100) + "%"
+    // An add-on's readout (LineState.showReadout) takes it too: its name and value.
+    readonly property string levelName: alertShown ? LineState.alertName : LineState.gaugeKind === "addon" ? LineState.readoutName
+        : ({ "vol": "Volume", "bri": "Brightness", "kbd": "Keyboard backlight" })[LineState.gaugeKind] ?? ""
+    readonly property string levelValue: alertShown ? LineState.alertDetail : LineState.gaugeKind === "addon" ? LineState.readoutText
+        : LineState.gaugeKind === "vol" && Audio.muted ? "muted" : Math.round(LineState.gaugeValue * 100) + "%"
 
     restW: levelShown ? Math.max(152, levelRow.implicitWidth + 40) : (ClockFace.binary ? 176 : Config.clock12h ? 172 : 152)
     toastW: LineState.toastW
