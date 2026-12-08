@@ -35,6 +35,7 @@ Singleton {
     readonly property QtObject api: QtObject {
         property bool locked: false
         readonly property bool onBattery: UPower.onBattery
+        readonly property string primaryScreen: Config.primaryScreen
 
         // The screens showing add-on `id`'s wallpaper, and the one the picker previews it on.
         function wallpaperScreens(id) {
