@@ -5,15 +5,21 @@ import Quickshell
 import Quickshell.Wayland
 import qs.services
 
-// The wallpaper of one screen, on the background layer: a picture, an animated GIF, or a video (mp4, webm, mkv,
-// mov; looped, without sound, decoded by Qt's ffmpeg). Black while it loads, or if there is none.
+// The wallpaper of one screen, on the background layer: a picture, an animated GIF, a video (mp4, webm, mkv,
+// mov; looped, without sound, decoded by Qt's ffmpeg), or an add-on's (services/Addons.qml; its picture from before
+// when the add-on is gone). Black while it loads, or if there is none.
 // It fades in slowly at login; `ready` tells the line when it has, so the shell's intro starts after it.
-// `paused` stills an animated one (a fullscreen window over it, or on battery).
+// `paused` stills an animated one (a fullscreen window over it, or on battery). An add-on's gets `covered` (a fullscreen
+// window over it) and handles the lock and the battery itself.
 PanelWindow {
     id: win
 
     property bool paused: false
-    readonly property string path: Config.wallpaperFor(screen?.name ?? "")
+    property bool covered: false
+    readonly property string screenName: screen?.name ?? ""
+    readonly property var addon: Config.wallpaperKind(Config.wallpaperFor(screenName)) === "addon"
+        ? Addons.wallpaper(Config.addonOf(Config.wallpaperFor(screenName))) : null
+    readonly property string path: addon ? "" : Config.pictureFor(screenName)
     readonly property string kind: Config.wallpaperKind(path)
     readonly property bool ready: loader.item?.ready ?? false
 
@@ -32,7 +38,14 @@ PanelWindow {
     Loader {
         id: loader
         anchors.fill: parent
-        sourceComponent: win.kind === "video" ? video : win.kind === "gif" ? gif : still
+        sourceComponent: win.addon ?? (win.kind === "video" ? video : win.kind === "gif" ? gif : still)
+        onLoaded: {
+            if (!win.addon)
+                return;
+            item.shell = Addons.api;
+            item.screenName = Qt.binding(() => win.screenName);
+            item.paused = Qt.binding(() => win.covered);
+        }
     }
 
     Component {

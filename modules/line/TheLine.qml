@@ -180,6 +180,7 @@ Scope {
         sourceComponent: Wallpaper {
             screen: root.modelData
             paused: root.fullscreen || Lock.locked || (Config.wallpaperStillOnBattery && UPower.onBattery)
+            covered: root.fullscreen
         }
     }
 

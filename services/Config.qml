@@ -17,6 +17,7 @@ Singleton {
     readonly property string terminal: adapter.terminal
     readonly property string wallpaper: adapter.wallpaper
     readonly property var wallpapers: adapter.wallpapers
+    readonly property var wallpaperPrevious: adapter.wallpaperPrevious
     readonly property bool wallpaperStillOnBattery: adapter.wallpaperStillOnBattery
     // The screen the accent comes from (its wallpaper): the one set in Settings > Displays, or the first.
     readonly property string primaryScreen: adapter.primaryScreen !== "" ? adapter.primaryScreen : (Quickshell.screens[0]?.name ?? "")
@@ -156,13 +157,29 @@ Singleton {
         return wallpapers?.[screen] ?? wallpaper;
     }
 
-    // "still", "gif" (animated), or "video".
+    // "still", "gif" (animated), "video", or "addon" (an add-on draws it: "addon:<id>", services/Addons.qml).
     function wallpaperKind(path) {
+        if (path.startsWith("addon:"))
+            return "addon";
         if (/\.(mp4|webm|mkv|mov)$/i.test(path))
             return "video";
         if (/\.gif$/i.test(path))
             return "gif";
         return "still";
+    }
+
+    // The add-on of an "addon:<id>" wallpaper, "" for a file.
+    function addonOf(path) {
+        return path.startsWith("addon:") ? path.slice(6) : "";
+    }
+
+    // A screen's wallpaper as a picture: itself, or for an add-on's, the picture the screen had before it (what shows
+    // where the add-on can't: removed, or a place that needs a picture).
+    function pictureFor(screen) {
+        const path = wallpaperFor(screen);
+        if (wallpaperKind(path) !== "addon")
+            return path;
+        return wallpaperPrevious?.[screen] ?? wallpaperPrevious?.[""] ?? shellRoot + "/assets/wallpapers/default.png";
     }
 
     function setReduceMotion(value) {
@@ -313,6 +330,7 @@ Singleton {
             property bool workspaceScrollInverted: false   // SUPER+scroll: scroll down for the next workspace
             property string wallpaper: root.shellRoot + "/assets/wallpapers/default.png"   // The Line's own; "" = leave it to another tool
             property var wallpapers: ({})                   // { "DP-2": path }: a screen's own, over `wallpaper`
+            property var wallpaperPrevious: ({})            // { screen or "": picture } before an add-on's wallpaper
             property bool wallpaperStillOnBattery: true      // animated wallpapers stop on battery
             property string primaryScreen: ""               // "" = the first screen
             property list<string> screens: []

@@ -3,14 +3,16 @@ import TheLine.Ui
 import QtQuick.Effects
 import qs.services
 
-// Behind the lock: the screen's wallpaper (a video's still frame), softened and dimmed. The unlock curtain draws the
-// same one, so the handover from the lock to the desktop doesn't show a seam.
+// Behind the lock: the screen's wallpaper (a video's still frame, an add-on's still form), softened and dimmed. The
+// unlock curtain draws the same one, so the handover from the lock to the desktop doesn't show a seam.
 Item {
     id: backdrop
 
     required property string screenName
 
-    readonly property string path: Config.wallpaperFor(screenName)
+    readonly property var addon: Config.wallpaperKind(Config.wallpaperFor(screenName)) === "addon"
+        ? Addons.wallpaper(Config.addonOf(Config.wallpaperFor(screenName))) : null
+    readonly property string path: addon ? "" : Config.pictureFor(screenName)
 
     Rectangle {
         anchors.fill: parent
@@ -30,10 +32,22 @@ Item {
         cache: true
     }
 
+    Loader {
+        id: still
+        anchors.fill: parent
+        visible: false
+        sourceComponent: backdrop.addon
+        onLoaded: {
+            item.shell = Addons.api;
+            item.screenName = backdrop.screenName;
+            item.still = true;
+        }
+    }
+
     MultiEffect {
         anchors.fill: parent
-        source: picture
-        visible: picture.status === Image.Ready
+        source: backdrop.addon ? still : picture
+        visible: backdrop.addon ? still.status === Loader.Ready : picture.status === Image.Ready
         blurEnabled: true
         blurMax: 28
         blur: 1
