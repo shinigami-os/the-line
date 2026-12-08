@@ -247,17 +247,6 @@ Item {
                     label: "tab"
                 }
             }
-
-            Text {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: "←→ pick" + (strip.lanes.length > 1 ? "   ↑↓ line" : "") + (strip.screens.length > 2 ? "   Tab screen" : "")
-                    + "   ↵ set   Esc leave"
-                font.family: Theme.fontMono
-                font.pixelSize: 11
-                color: Theme.muted
-            }
         }
 
         // The line, from both edges, and the marker in the middle of it: the same 14 x 3 accent bar as the workspace marker.
