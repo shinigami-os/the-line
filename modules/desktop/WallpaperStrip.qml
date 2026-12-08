@@ -9,9 +9,9 @@ import qs.services
 // wallpapers hang under it on ticks, like the workspace numerals under the top line. The accent marker stays in the
 // middle of the line and the strip slides under it: the wallpaper under the marker is the picked one, and the whole
 // screen shows it behind the line and the tiles (WallpaperPreview) before anything is set.
-// Lines: the pictures, the moving ones (GIFs, videos), and the living ones (add-ons' wallpapers, "addon:<id>"); each keeps
-// its own place.
-// ←→ pick · ↑↓ pictures / moving · Tab: which screen it goes to (every screen, or one) · Enter sets it · Esc leaves it
+// Lines (`lanes`: the pictures, the moving ones, the living ones that add-ons draw ("addon:<id>"), one entry more for
+// every new kind), ONE shown at a time, the others one tab away above it; each line keeps its own place.
+// ←→ pick · ↑↓ change line · Tab: which screen it goes to (every screen, or one) · Enter sets it · Esc leaves it
 // as it was. The mouse: wheel to pick, click a wallpaper to pick it, click the picked one to set it, click above to leave.
 Item {
     id: strip
@@ -24,14 +24,14 @@ Item {
     readonly property var screens: [""].concat(Quickshell.screens.map(s => s.name))
     readonly property string inUse: target === "" ? Config.wallpaper : Config.wallpaperFor(target)
 
-    // The two lines: pictures, then the moving ones. A line with nothing on it is not drawn.
+    // The lines: a new kind of wallpaper is one more entry here. A line with nothing on it is not offered.
     readonly property var lanes: [
         { name: "Pictures", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) === "still") },
         { name: "GIFs and videos", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) !== "still") },
         { name: "Living", files: Addons.wallpapers.map(m => "addon:" + m.id) }
     ].filter(l => l.files.length > 0)
     property int lane: 0
-    property var cursors: [0, 0, 0]
+    property var cursors: []
     readonly property var files: lanes[lane]?.files ?? []
     readonly property int cursor: cursors[lane] ?? 0
     readonly property string picked: files[cursor] ?? ""
@@ -40,8 +40,7 @@ Item {
     readonly property int thumbH: 117
     readonly property int gap: 18
     readonly property int hang: 16                      // tick between the line and a wallpaper
-    readonly property int laneH: hang + thumbH + 34     // one line and its wallpapers, the next line's name above it
-    readonly property real lineY: height - 64 - thumbH - hang - 26 - (lanes.length - 1) * laneH   // the first line
+    readonly property real lineY: height - 64 - thumbH - hang - 26
     readonly property int lineDraw: Math.round(Anim.panel * 1.6)
 
     visible: open || reach > 0
@@ -57,7 +56,7 @@ Item {
 
     // Opens on the line and the place of the wallpaper in use.
     function placeOn(path) {
-        const c = [0, 0, 0];
+        const c = lanes.map(() => 0);
         let l = 0;
         lanes.forEach((ln, i) => {
             const at = ln.files.indexOf(path);
@@ -97,7 +96,7 @@ Item {
     }
 
     function setCursor(i) {
-        const c = cursors.slice();
+        const c = lanes.map((_, k) => cursors[k] ?? 0);
         c[lane] = Math.max(0, Math.min(files.length - 1, i));
         cursors = c;
     }
@@ -242,21 +241,112 @@ Item {
                         }
                     }
                 }
-            }
 
-            Text {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: "←→ pick" + (strip.lanes.length > 1 ? "   ↑↓ pictures / moving" : "") + (strip.screens.length > 2 ? "   Tab screen" : "")
-                    + "   ↵ set   Esc leave"
-                font.family: Theme.fontMono
-                font.pixelSize: 11
-                color: Theme.muted
+                HintCap {
+                    visible: strip.screens.length > 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: "tab"
+                }
             }
         }
 
-        // One line per kind: the active one bright with the marker, the other dimmed, each where it was left.
+        // The line, from both edges, and the marker in the middle of it: the same 14 x 3 accent bar as the workspace marker.
+        Rectangle {
+            y: strip.lineY
+            width: Math.ceil(strip.width / 2 * strip.reach)
+            height: 1
+            color: Theme.borderStrong
+        }
+        Rectangle {
+            x: strip.width - width
+            y: strip.lineY
+            width: Math.ceil(strip.width / 2 * strip.reach)
+            height: 1
+            color: Theme.borderStrong
+        }
+        Rectangle {
+            x: strip.width / 2 - 7
+            y: strip.lineY - 1
+            width: 14
+            height: 3
+            color: Theme.accent
+            opacity: strip.contentShown ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation { duration: Anim.base }
+            }
+        }
+        Rectangle {
+            x: strip.width / 2
+            y: strip.lineY + 2
+            width: 1
+            height: strip.hang - 2
+            color: Theme.accent
+            opacity: strip.contentShown ? 1 : 0
+        }
+
+        // The lines' names, as tabs above the line: the shown one bright and underlined.
+        Row {
+            x: 32
+            y: strip.lineY - 24
+            spacing: 22
+            opacity: strip.contentShown && strip.lanes.length > 1 ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity {
+                NumberAnimation { duration: strip.contentShown ? Anim.base : Anim.exitFade }
+            }
+
+            Repeater {
+                model: strip.visible ? strip.lanes : []
+
+                Item {
+                    id: tab
+
+                    required property var modelData
+                    required property int index
+                    readonly property bool current: index === strip.lane
+
+                    width: tabText.implicitWidth
+                    height: 18
+
+                    Text {
+                        id: tabText
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: tab.modelData.name.toUpperCase() + "  ·  " + tab.modelData.files.length
+                        font.family: Theme.fontUi
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.9
+                        color: tab.current ? Theme.text : Theme.muted
+                    }
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: tab.current ? parent.width : 0
+                        height: 2
+                        color: Theme.accent
+
+                        Behavior on width {
+                            NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
+                        }
+                    }
+                    TapHandler {
+                        onTapped: strip.lane = tab.index
+                    }
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                }
+            }
+
+            HintCap {
+                anchors.verticalCenter: parent.verticalCenter
+                label: "↑↓"
+            }
+        }
+
+        // The wallpapers of each line; only the shown one is visible, the others fade out of the way.
         Repeater {
             model: strip.visible ? strip.lanes : []
 
@@ -267,46 +357,21 @@ Item {
                 required property int index
                 readonly property bool active: index === strip.lane
                 readonly property int laneCursor: strip.cursors[index] ?? 0
-                readonly property real y0: strip.lineY + index * strip.laneH
+                readonly property real y0: strip.lineY
 
                 anchors.fill: parent
-                opacity: active ? 1 : 0.38
+                opacity: active ? 1 : 0
+                visible: opacity > 0
+                transform: Translate {
+                    y: laneItem.active ? 0 : (laneItem.index < strip.lane ? -10 : 10)
 
-                Behavior on opacity {
-                    NumberAnimation { duration: Anim.base }
-                }
-
-                // its name, at the left end of its line
-                Text {
-                    x: 32
-                    y: laneItem.y0 - 20
-                    textFormat: Text.PlainText
-                    text: laneItem.modelData.name.toUpperCase() + "  ·  " + laneItem.modelData.files.length
-                    font.family: Theme.fontUi
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 0.9
-                    color: laneItem.active ? Theme.text : Theme.muted
-                    opacity: strip.contentShown && strip.lanes.length > 1 ? 1 : 0
-
-                    Behavior on opacity {
-                        NumberAnimation { duration: strip.contentShown ? Anim.base : Anim.exitFade }
+                    Behavior on y {
+                        NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
                     }
                 }
 
-                // The line, from both edges.
-                Rectangle {
-                    y: laneItem.y0
-                    width: Math.ceil(strip.width / 2 * strip.reach)
-                    height: 1
-                    color: Theme.borderStrong
-                }
-                Rectangle {
-                    x: strip.width - width
-                    y: laneItem.y0
-                    width: Math.ceil(strip.width / 2 * strip.reach)
-                    height: 1
-                    color: Theme.borderStrong
+                Behavior on opacity {
+                    NumberAnimation { duration: Anim.base }
                 }
 
                 // The wallpapers, sliding under the marker.
@@ -331,7 +396,7 @@ Item {
                             readonly property bool used: modelData === strip.inUse
                             readonly property int far: Math.abs(index - laneItem.laneCursor)
                             // only the ones on screen (and a little past) load their picture
-                            readonly property bool near: far * (strip.thumbW + strip.gap) < strip.width
+                            readonly property bool near: laneItem.visible && far * (strip.thumbW + strip.gap) < strip.width
 
                             x: index * (strip.thumbW + strip.gap)
                             width: strip.thumbW
@@ -423,35 +488,13 @@ Item {
                         }
                     }
                 }
-
-                // The marker, in the middle of its line: the same 14 x 3 accent bar as the workspace marker.
-                Rectangle {
-                    x: strip.width / 2 - 7
-                    y: laneItem.y0 - 1
-                    width: 14
-                    height: 3
-                    color: laneItem.active ? Theme.accent : Theme.borderStrong
-                    opacity: strip.contentShown ? 1 : 0
-
-                    Behavior on opacity {
-                        NumberAnimation { duration: Anim.base }
-                    }
-                }
-                Rectangle {
-                    x: strip.width / 2
-                    y: laneItem.y0 + 2
-                    width: 1
-                    height: strip.hang - 2
-                    color: laneItem.active ? Theme.accent : Theme.borderStrong
-                    opacity: strip.contentShown ? 1 : 0
-                }
             }
         }
 
         // Under the last line: the picked one's name, and whether it is the one in use.
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: strip.lineY + (strip.lanes.length - 1) * strip.laneH + strip.hang + strip.thumbH + 14
+            y: strip.lineY + strip.hang + strip.thumbH + 14
             width: Math.min(implicitWidth, strip.width - 64)
             elide: Text.ElideMiddle
             textFormat: Text.StyledText

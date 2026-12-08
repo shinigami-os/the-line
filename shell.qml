@@ -55,6 +55,9 @@ ShellRoot {
     }
     // (a service is made when first used: this one has to look for the keyboard's backlight before the first key press)
     readonly property bool hasKbdBacklight: KbdBacklight.available
+    // (the same for the floating apps: its loop that keeps their size and place is only running once it is made, and it was
+    // only made by the first SUPER+ALT+Space after each start of the shell, so a restart lost what was moved since)
+    readonly property int floatingApps: Object.keys(FloatMemory.memory).length
 
     // A hand edit that left config.json invalid: nothing is written over it (Config keeps a copy in config.json.bad).
     Connections {
