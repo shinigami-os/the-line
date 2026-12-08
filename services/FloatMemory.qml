@@ -8,8 +8,8 @@ import Quickshell.Hyprland
 import Quickshell.Io
 
 // Floating windows (SUPER+ALT+Space goes through here).
-//   Floating one: it shrinks to 75% of its tiled size, centred where it was tiled, instead of filling the screen;
-//   or, for an app floated before, it goes back to that app's last size and place.
+//   Floating one: it takes the size the settings app floats at (defaultW x defaultH, session/hyprland.lua), centred on
+//   its screen, instead of filling it; or, for an app floated before, it goes back to that app's last size and place.
 //   The apps you float are remembered with their size and position (on their screen) as Hyprland window rules in
 //   ~/.config/the-line/hypr/floating.lua: their next window opens floating, in place. Tiling one again stops that
 //   (it opens tiled), but its last floating size and place are kept (sizes): floating it again brings them back.
@@ -18,6 +18,9 @@ Singleton {
 
     property var memory: ({})   // class -> { w, h, x, y } (x, y on the window's screen)
     property var sizes: ({})    // class -> { w, h, x, y }: the last floating geometry of every app floated, tiled again or not
+    // The settings app's floating size (the rule in session/hyprland.lua): every window floats at it the first time.
+    readonly property int defaultW: 1120
+    readonly property int defaultH: 740
     property bool dirty: false
     property string lastRules: ""
     // The Line's own windows with a fixed floating rule (session/hyprland.lua): never remembered over it.
@@ -87,10 +90,15 @@ Singleton {
         const mon = monitorOf(win.monitor);
         const mx = mon?.x ?? 0, my = mon?.y ?? 0;
         const known = memory[cls] ?? sizes[cls];
-        const w = known ? known.w : Math.round(win.size[0] * 0.75);
-        const h = known ? known.h : Math.round(win.size[1] * 0.75);
-        const x = known ? mx + known.x : Math.round(win.at[0] + (win.size[0] - w) / 2);
-        const y = known ? my + known.y : Math.round(win.at[1] + (win.size[1] - h) / 2);
+        // the screen's usable part (Hyprland lists what is reserved as left, top, right, bottom), in layout pixels
+        const scale = mon?.scale || 1;
+        const res = mon?.lastIpcObject?.reserved ?? [0, 0, 0, 0];
+        const areaW = (mon?.width ?? win.size[0]) / scale - res[0] - res[2];
+        const areaH = (mon?.height ?? win.size[1]) / scale - res[1] - res[3];
+        const w = known ? known.w : Math.min(defaultW, Math.round(areaW - 40));
+        const h = known ? known.h : Math.min(defaultH, Math.round(areaH - 40));
+        const x = known ? mx + known.x : Math.round(mx + res[0] + (areaW - w) / 2);
+        const y = known ? my + known.y : Math.round(my + res[1] + (areaH - h) / 2);
         Hyprland.dispatch("hl.dsp.window.float({ action = \"enable\", " + target + " })");
         Hyprland.dispatch("hl.dsp.window.resize({ x = " + w + ", y = " + h + ", " + target + " })");
         Hyprland.dispatch("hl.dsp.window.move({ x = " + x + ", y = " + y + ", " + target + " })");
@@ -172,7 +180,7 @@ Singleton {
     Timer {
         running: Object.keys(root.memory).length > 0 && Hyprland.toplevels.values.some(t => root.memory[t.lastIpcObject?.class] !== undefined)
         repeat: true
-        interval: 3000
+        interval: 1500
         onTriggered: root.follow()
     }
 
@@ -182,6 +190,9 @@ Singleton {
         function onRawEvent(event) {
             if (event.name === "closewindow")
                 root.maybeReload();
+            // a window that loses focus was perhaps just resized: write its place down before anything else happens to it
+            else if (event.name === "activewindowv2" && Object.keys(root.memory).length > 0)
+                root.follow();
         }
     }
 
