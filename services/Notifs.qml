@@ -168,28 +168,6 @@ Singleton {
         list = list.filter(x => x.ref !== ref);
     }
 
-    // Who has the notification service on the bus. A notification sent while the shell wasn't there yet (a restart takes a
-    // second) makes D-Bus start another daemon (mako, dunst) that then keeps the name for the whole session, and nothing
-    // would show here, with no word of why.
-    Process {
-        id: ownerCheck
-        command: ["sh", "-c", "pid=$(dbus-send --session --dest=org.freedesktop.DBus --print-reply /org/freedesktop/DBus "
-            + "org.freedesktop.DBus.GetConnectionUnixProcessID string:org.freedesktop.Notifications 2>/dev/null | awk '/uint32/ { print $2 }'); "
-            + "[ -n \"$pid\" ] && cat \"/proc/$pid/comm\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const owner = text.trim();
-                if (owner !== "" && owner !== "qs" && owner !== "quickshell")
-                    LineState.alert("Notifications", owner + " has the notification service", Theme.error, 3);
-            }
-        }
-    }
-    Timer {
-        running: true
-        interval: 6000
-        onTriggered: ownerCheck.running = true
-    }
-
     NotificationServer {
         keepOnReload: true
         bodySupported: true
