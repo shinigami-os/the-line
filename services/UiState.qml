@@ -45,6 +45,25 @@ Singleton {
     // The launcher's search text (one launcher is open at a time).
     property string launcherQuery: ""
 
+    // Who has the keyboard. The window Hyprland calls active (its address, without 0x; "" after a switch to an empty
+    // workspace), read from Hyprland's own events (shell.qml): Quickshell keeps reporting the last window, and the focused
+    // screen can show an empty workspace while a window on another screen still takes the keys (the pointer moved
+    // there: Hyprland moves the screen's focus, not the keyboard's). And the screen whose wallpaper has it (a click on
+    // the bare desktop gives it the keyboard; Hyprland goes on naming the last window meanwhile, and the pointer on a
+    // window takes it back).
+    property string keyboardWindow: ""
+    property string desktopKeys: ""
+    readonly property bool desktopFocused: desktopKeys !== "" || keyboardWindow === ""
+
+    function setDesktopKeys(screen, on) {
+        if (on)
+            desktopKeys = screen;
+        else if (desktopKeys === screen)
+            desktopKeys = "";
+    }
+
+    Component.onCompleted: HyprIpc.json("j/activewindow", reply => root.keyboardWindow = (reply?.address ?? "").replace(/^0x/, ""))
+
     // A screen unplugged: nothing may stay open on it (a panel on a vanished screen made every later notification count as
     // read, and never toast).
     Connections {

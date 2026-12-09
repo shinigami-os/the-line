@@ -31,18 +31,20 @@ PanelWindow {
     }
     exclusionMode: ExclusionMode.Ignore
     color: Theme.bg
-    // No input, unless an add-on's wallpaper takes the clicks on the bare desktop (`wantsInput`): those that reach it
-    // are where no window and no tile is.
-    mask: win.addon && (loader.item?.wantsInput ?? false) ? fullRegion : noRegion
-    Region {
-        id: fullRegion
-        item: loader
-    }
-    Region {
-        id: noRegion
-    }
+    // A click on the bare desktop gives the desktop the keyboard: Hyprland otherwise keeps it on the last window, still
+    // shown on another screen, while the line says "Desktop". So the wallpaper takes every click that reaches it (where no
+    // window and no tile is) and the keyboard on demand; an add-on's wallpaper may use the clicks (Rinne draws with them).
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "the-line-wallpaper"
+
+    // While this wallpaper has the keyboard, the desktop does (Hyprland still names the last window as the active one,
+    // and says nothing when a surface like this one takes the keys): the line asks here (UiState.desktopKeys).
+    Item {
+        readonly property bool keys: Window.active
+        onKeysChanged: UiState.setDesktopKeys(win.screen?.name ?? "", keys)
+        Component.onDestruction: UiState.setDesktopKeys(win.screen?.name ?? "", false)
+    }
 
     Loader {
         id: loader
