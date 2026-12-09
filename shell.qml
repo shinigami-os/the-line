@@ -147,6 +147,17 @@ ShellRoot {
                 refreshToplevels.restart();
             if (event.name === "activewindowv2")
                 UiState.keyboardWindow = event.data;
+            // A window opening while the bare desktop holds the keyboard (the pointer rests on it): Hyprland leaves the
+            // keyboard there until the mouse moves, so the window is focused as it would have been, if it opened in
+            // sight and no rule says no_focus.
+            if (event.name === "openwindow" && UiState.desktopKeys !== "") {
+                const [address, workspace] = event.data.split(",");
+                if (Hyprland.monitors.values.some(m => String(m.activeWorkspace?.name ?? "") === workspace))
+                    HyprIpc.send("getprop address:0x" + address + " no_focus", reply => {
+                        if ((reply ?? "").trim() === "false")
+                            Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + address + "\" })");
+                    });
+            }
             // "keyboard,Layout name", once per keyboard: the line says the new one when there is a choice of them
             if (event.name === "activelayout" && Config.kbLayout.includes(",")) {
                 const layout = event.data.slice(event.data.indexOf(",") + 1);
