@@ -25,9 +25,20 @@ PanelWindow {
     }
     exclusionMode: ExclusionMode.Ignore
     color: Theme.bg
-    mask: Region {}
+    // A click on the bare desktop gives the desktop the keyboard: Hyprland otherwise keeps it on the last window, still
+    // shown on another screen, while the line says "Desktop". So the wallpaper takes every click that reaches it (where no
+    // window and no tile is) and the keyboard on demand, and does nothing with either.
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "the-line-wallpaper"
+
+    // While this wallpaper has the keyboard, the desktop does (Hyprland still names the last window as the active one,
+    // and says nothing when a surface like this one takes the keys): the line asks here (UiState.desktopKeys).
+    Item {
+        readonly property bool keys: Window.active
+        onKeysChanged: UiState.setDesktopKeys(win.screen?.name ?? "", keys)
+        Component.onDestruction: UiState.setDesktopKeys(win.screen?.name ?? "", false)
+    }
 
     Loader {
         id: loader

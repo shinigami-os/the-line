@@ -126,6 +126,8 @@ ShellRoot {
             }
             if (["openwindow", "closewindow", "windowtitlev2", "movewindowv2"].includes(event.name))
                 refreshToplevels.restart();
+            if (event.name === "activewindowv2")
+                UiState.keyboardWindow = event.data;
             // "keyboard,Layout name", once per keyboard: the line says the new one when there is a choice of them
             if (event.name === "activelayout" && Config.kbLayout.includes(",")) {
                 const layout = event.data.slice(event.data.indexOf(",") + 1);
