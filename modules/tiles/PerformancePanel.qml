@@ -340,9 +340,37 @@ Column {
         }
     }
 
+    // The add-ons' figures (their manifest's `dashboard`), under the machine's.
+    Repeater {
+        model: Addons.list.filter(m => typeof m.dashboard === "string" && m.dashboard !== "" && !Addons.unloaded.includes(m.id))
+
+        PanelItem {
+            id: addon
+
+            required property var modelData
+            required property int index
+
+            order: 6 + index
+            shown: panel.shown
+            width: panel.width
+            height: figures.item ? figures.item.implicitHeight : 0
+            visible: figures.item !== null
+
+            Loader {
+                id: figures
+                width: parent.width
+                sourceComponent: Addons.component(addon.modelData.id, "dashboard")
+                onLoaded: {
+                    item.shell = Addons.api;
+                    item.shown = Qt.binding(() => panel.shown);
+                }
+            }
+        }
+    }
+
     // Footer.
     PanelItem {
-        order: 6
+        order: 9
         shown: panel.shown
         width: panel.width
         height: 20

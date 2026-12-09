@@ -18,6 +18,9 @@ Tile {
 
         function onToastChanged() {
             tile.toastHere = Notifs.toast !== null && !tile.fullscreen && LineState.pulseOn(tile.screenName);
+            // add-ons hear of each toast shown here (Rinne sends a glider in under the line)
+            if (tile.toastHere)
+                Addons.api.toastShown(tile.screenName);
         }
     }
 

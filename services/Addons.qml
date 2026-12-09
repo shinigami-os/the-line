@@ -14,6 +14,7 @@ import Quickshell.Services.UPower
 //              editor): `wantsInput` takes every click of its screen, `wantsKeys` the keyboard (one focus grab covers
 //              every screen whose overlay wants it; a click elsewhere ends it and `shell.keysLost()` says so)
 //   hypr       a Lua file of key binds, loaded by Hyprland through hypr/addons.lua with The Line's bind()
+//   dashboard  its figures in the performance dashboard (SUPER+P), under the machine's: an Item given `shell` and `shown`
 //   settings   { object, keywords }: its page in Settings (a hidden section under Add-ons, found by the searches). The
 //              settings app makes one `object`, which gives the page's `rows` (as settings/services/Registry.qml's, with
 //              kind "addon" and a `component` of the module for a row of its own) and the values they read and write
@@ -59,6 +60,12 @@ Singleton {
         property bool locked: false
         readonly property bool onBattery: UPower.onBattery
         readonly property string primaryScreen: Config.primaryScreen
+        // The idle steps (minutes, 0: never): what an add-on times itself against (Rinne's corruption ends at the dim).
+        readonly property int idleDim: Config.idleDim
+        readonly property int idleLock: Config.idleLock
+
+        // A toast showed on `screen` (the clock tile there grew into it).
+        signal toastShown(string screen)
 
         // The screens showing add-on `id`'s wallpaper, and the one the picker previews it on.
         function wallpaperScreens(id) {
