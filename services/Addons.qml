@@ -14,6 +14,10 @@ import Quickshell.Services.UPower
 //              editor): `wantsInput` takes every click of its screen, `wantsKeys` the keyboard (one focus grab covers
 //              every screen whose overlay wants it; a click elsewhere ends it and `shell.keysLost()` says so)
 //   hypr       a Lua file of key binds, loaded by Hyprland through hypr/addons.lua with The Line's bind()
+//   settings   { object, keywords }: its page in Settings (a hidden section under Add-ons, found by the searches). The
+//              settings app makes one `object`, which gives the page's `rows` (as settings/services/Registry.qml's, with
+//              kind "addon" and a `component` of the module for a row of its own) and the values they read and write
+//              (`set(key, value)`)
 // The Line never imports an add-on module: it asks for each type by name, so a missing or broken module only makes that
 // add-on count as absent (logged once), and a screen showing it falls back to its picture.
 // Every hook object gets `shell`, the interface below. `ipc call line addonRefresh` reads the folders again (after an
@@ -26,6 +30,7 @@ Singleton {
     property var shells: ({})     // id -> its shell object
     property int version: 0       // bumped when components or shell objects change, for the bindings that use them
     property var components: ({}) // "id/hook" -> Component, or null when it failed (not a binding dependency)
+    property var settingsObjects: ({})   // id -> its settings object (the settings app), as `components`
     property var previews: ({})   // screen -> id: an add-on wallpaper shown by the picker's preview there
 
     readonly property var wallpapers: list.filter(m => m.wallpaper && !unloaded.includes(m.id))
@@ -62,6 +67,14 @@ Singleton {
                 && (Config.wallpaperFor(n) === "addon:" + id || root.previews[n] === id));
         }
 
+        // Shows add-on `id`'s wallpaper on `screen` ("": every screen), or gives the screen back the picture it replaced.
+        function showWallpaper(id, screen, on) {
+            if (on)
+                Accent.setWallpaper("addon:" + id, screen || undefined);
+            else if (Config.wallpaperFor(screen) === "addon:" + id)
+                Accent.setWallpaper(Config.pictureFor(screen), screen || undefined);
+        }
+
         // A value changed by one of its keys: the clock tile shows its name and value, as for the volume; `level`
         // (0 .. 1) draws the line's gauge too, -1 draws none.
         function readout(name, text, level) {
@@ -79,24 +92,37 @@ Singleton {
     // The add-on's type for a hook ("shell", "wallpaper"), loaded once; null when the add-on is absent or its module
     // doesn't load.
     function component(id, hook) {
+        const m = manifest(id);
+        return type(id, hook === "wallpaper" ? m?.wallpaper?.component : m?.[hook]);
+    }
+
+    // A type of the add-on's module, by name, loaded once; null when the add-on is absent or the type doesn't load.
+    function type(id, name) {
         version;   // read again after a refresh
         const m = manifest(id);
-        if (!m || unloaded.includes(id))
+        if (!m || unloaded.includes(id) || typeof name !== "string" || name === "")
             return null;
-        const type = hook === "wallpaper" ? m.wallpaper?.component : m[hook];
-        if (typeof type !== "string" || type === "")
-            return null;
-        const key = id + "/" + hook;
+        const key = id + "/" + name;
         if (!(key in components)) {
-            const c = Qt.createComponent(m.module, type, Component.PreferSynchronous);
+            const c = Qt.createComponent(m.module, name, Component.PreferSynchronous);
             if (c.status !== Component.Ready) {
-                console.warn("add-on " + id + ": " + m.module + " " + type + " does not load: " + c.errorString().trim());
+                console.warn("add-on " + id + ": " + m.module + " " + name + " does not load: " + c.errorString().trim());
                 components[key] = null;
             } else {
                 components[key] = c;
             }
         }
         return components[key];
+    }
+
+    // The add-on's settings object (the settings app), made once; null when it has none or it doesn't load.
+    function settingsOf(id) {
+        version;
+        if (!(id in settingsObjects)) {
+            const c = type(id, manifest(id)?.settings?.object);
+            settingsObjects[id] = c ? c.createObject(root, { shell: root.api }) : null;
+        }
+        return settingsObjects[id];
     }
 
     function wallpaper(id) {
@@ -203,6 +229,9 @@ Singleton {
                 }
                 root.unloaded = [];
                 root.components = {};
+                for (const id in root.settingsObjects)
+                    root.settingsObjects[id]?.destroy();
+                root.settingsObjects = {};
                 root.list = found;
                 root.sync();
             }

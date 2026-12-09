@@ -95,7 +95,12 @@ Rectangle {
         y: row.bare ? 12 : 52
         width: row.width - 36
         active: row.custom
-        source: row.custom ? Registry.customs[row.setting.kind] : ""
+        source: row.custom && row.setting.kind !== "addon" ? Registry.customs[row.setting.kind] : ""
+        // an add-on's own row: a type of its module
+        Component.onCompleted: {
+            if (row.setting.kind === "addon")
+                sourceComponent = Addons.type(row.setting.addonId, row.setting.component);
+        }
         onLoaded: {
             if (item.hasOwnProperty("setting"))
                 item.setting = row.setting;

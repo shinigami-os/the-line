@@ -10,6 +10,7 @@ import qs.services
 //
 // Keyboard: ↑↓ sections · → / Enter into a section · ↑↓ settings · Enter / Space change · ←→ step a slider or a
 // choice · Esc / ← back to the spine · Esc on the spine or Ctrl+Q quits · any letter searches.
+// A hidden section (an add-on's page) hangs from its parent's tick, and Esc goes back to its row on the parent's page.
 Item {
     id: view
 
@@ -83,6 +84,25 @@ Item {
 
     function rowCenter(i) {
         return firstRowY + i * rowH + rowH / 2;
+    }
+
+    // Back from a section's settings: to the spine, or from a hidden section to its row on its parent's page.
+    function back() {
+        const from = section;
+        if (!from.parent) {
+            area = "spine";
+            return;
+        }
+        open(from.parent);
+        rowIndex = Math.max(0, rows.findIndex(r => r.addon?.page === from.id));
+    }
+
+    Connections {
+        target: AddonStore
+
+        function onOpenSection(id) {
+            view.open(id);
+        }
     }
 
     // Opens a section by id (IPC, the launcher), keyboard on its settings.
@@ -200,7 +220,7 @@ Item {
             const stepper = setting && setting.kind !== "toggle" && setting.kind !== "info" && setting.kind !== "link" && !custom;
             if (view.area === "spine") {
                 if (k === Qt.Key_Up || k === Qt.Key_Down) {
-                    view.sectionIndex = Math.max(0, Math.min(Registry.sections.length - 1, view.sectionIndex + (k === Qt.Key_Up ? -1 : 1)));
+                    view.sectionIndex = Math.max(0, Math.min(Registry.spine.length - 1, Registry.spineIndex(view.sectionIndex) + (k === Qt.Key_Up ? -1 : 1)));
                 } else if (k === Qt.Key_Right || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space || k === Qt.Key_Tab) {
                     if (view.rows.length > 0) {
                         view.area = "content";
@@ -225,7 +245,7 @@ Item {
                 } else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) && !custom && setting.kind !== "info") {
                     Registry.step(setting, 1);
                 } else if (k === Qt.Key_Left || k === Qt.Key_Escape || k === Qt.Key_Backspace || k === Qt.Key_Backtab) {
-                    view.guard(() => view.area = "spine");
+                    view.guard(() => view.back());
                 } else if (event.text.length === 1 && event.text.trim() !== "") {
                     view.startSearch(event.text);
                 } else {
@@ -323,7 +343,7 @@ Item {
     // The marker on the spine, at the selected section.
     Rectangle {
         x: view.spineX - 1
-        y: view.rowCenter(view.sectionIndex) - height / 2
+        y: view.rowCenter(Registry.spineIndex(view.sectionIndex)) - height / 2
         width: 3
         height: 18
         color: Theme.accent
@@ -335,14 +355,14 @@ Item {
     }
 
     Repeater {
-        model: Registry.sections
+        model: Registry.spine
 
         Item {
             id: tick
 
             required property var modelData
             required property int index
-            readonly property bool current: index === view.sectionIndex
+            readonly property bool current: index === Registry.spineIndex(view.sectionIndex)
 
             x: 0
             y: view.firstRowY + index * view.rowH
@@ -407,7 +427,7 @@ Item {
     // ------------------------------------------------------------------ the box
 
     // Where the box hangs from: the shown section's tick, or the top line for the search.
-    readonly property real branchY: shown < 0 ? box.y : Math.min(box.y + box.height - 1, rowCenter(shown))
+    readonly property real branchY: shown < 0 ? box.y : Math.min(box.y + box.height - 1, rowCenter(Registry.spineIndex(shown)))
     readonly property real branchFrom: {
         if (shown < 0)
             return spineX;
@@ -419,7 +439,7 @@ Item {
         id: shownName
         visible: false
         textFormat: Text.PlainText
-        text: view.shown >= 0 ? Registry.sections[view.shown].name : ""
+        text: view.shown >= 0 ? Registry.sections[Registry.spineIndex(view.shown)].name : ""
         font.family: Theme.fontUi
         font.pixelSize: 13
         font.weight: Font.Medium

@@ -51,7 +51,9 @@ Item {
             anchors.leftMargin: 12
             anchors.baseline: title.baseline
             textFormat: Text.PlainText
-            text: String(settingsView.shown + 1).padStart(2, "0")
+            // a hidden section: its parent's number and name
+            text: String(Registry.spineIndex(settingsView.shown) + 1).padStart(2, "0")
+                + (page.sec.parent ? "  ·  " + (Registry.section(page.sec.parent)?.name ?? "") : "")
             font.family: Theme.fontMono
             font.pixelSize: 11
             color: Theme.accent
@@ -69,6 +71,23 @@ Item {
         font.family: Theme.fontMono
         font.pixelSize: 11
         color: Sys.busy !== "" ? Theme.accent : Theme.error
+    }
+
+    // Add-ons: flux at work (its last line), or why it didn't; Kagemusha: why the decoy didn't come.
+    Text {
+        readonly property string busy: AddonStore.busy !== "" ? (AddonStore.doing === "install" ? "Installing " : "Removing ")
+            + AddonStore.busy + "…" + (AddonStore.lines.length > 0 ? "  " + AddonStore.lines[AddonStore.lines.length - 1] : "") : ""
+        readonly property string error: page.sec.id === "kagemusha" ? Kage.error : AddonStore.error
+        visible: (page.sec.id === "addons" || page.sec.id === "kagemusha") && (busy !== "" || error !== "")
+        x: 28
+        y: 60
+        width: parent.width - 56
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: page.sec.id === "addons" && busy !== "" ? busy : error
+        font.family: Theme.fontMono
+        font.pixelSize: 11
+        color: page.sec.id === "addons" && busy !== "" ? Theme.accent : Theme.error
     }
 
     // Displays: a change waiting to be kept, or why one was refused.
@@ -187,6 +206,10 @@ Item {
 
             // later: the cursor's height and the row's own are updated in the same turn
             function onCursorYChanged() {
+                Qt.callLater(flick.follow);
+            }
+            // what opens under the cursor (a field and what it finds) comes into view too
+            function onCursorHChanged() {
                 Qt.callLater(flick.follow);
             }
         }

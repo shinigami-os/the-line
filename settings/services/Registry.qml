@@ -14,13 +14,22 @@ import Quickshell
 //   speed    motionScale shown as a speed, 0.5× to 2× (a slider, 1× in the middle, log scale)
 //   info     a value to read, nothing to change
 //   wallpaper, workspaceApps, ...: rows with their own component (`customs`), which takes the keyboard while selected
-// A setting with a `source` ("net", "bt", "sound") reads and writes that backend instead of config.json.
+//   addon    a row of an add-on's own: `component`, a type of its module (services/Addons.qml)
+// A setting with a `source` ("net", "bt", "sound", "addon:<id>") reads and writes that backend instead of config.json.
 // A section's `plan` says what it holds (the launcher shows it next to "Settings › <section>").
 Singleton {
     id: root
 
-    // The sections (spine order): services/SettingsSections.qml, shared with the shell's launcher.
-    readonly property var sections: SettingsSections.list
+    // The sections: services/SettingsSections.qml, shared with the shell's launcher. The spine's first, in its order,
+    // then the hidden ones (opened from their parent's page).
+    readonly property var sections: SettingsSections.all
+    readonly property var spine: SettingsSections.list
+
+    // A section's tick on the spine: its own, or its parent's.
+    function spineIndex(i) {
+        const s = sections[i];
+        return s?.parent ? spine.findIndex(p => p.id === s.parent) : i;
+    }
 
     // Row kinds drawn by their own component (in modules/settings).
     readonly property var customs: ({
@@ -30,17 +39,18 @@ Singleton {
         chargeLimit: "ChargeLimit.qml", appKeys: "AppKeys.qml", lineKeys: "LineKeys.qml", displayMap: "DisplayMap.qml",
         displayModes: "DisplayModes.qml", mirror: "MirrorChoice.qml", kbLayout: "LayoutPicker.qml", aboutCard: "AboutCard.qml",
         disks: "DiskList.qml", homeUsage: "HomeUsage.qml", defaultApp: "DefaultApp.qml", mutedApps: "MutedApps.qml",
-        iconTheme: "IconThemePicker.qml", audioTest: "AudioTest.qml"
+        iconTheme: "IconThemePicker.qml", audioTest: "AudioTest.qml", addonEntry: "AddonEntry.qml"
     })
 
     function isCustom(setting) {
-        return customs[setting.kind] !== undefined;
+        return customs[setting.kind] !== undefined || setting.kind === "addon";
     }
 
     function backend(setting) {
         return setting.source === "net" ? Net : setting.source === "bt" ? Bt : setting.source === "sound" ? Sound
             : setting.source === "sys" ? Sys : setting.source === "displays" ? Displays
-            : setting.source === "kage" ? Kage : null;
+            : setting.source === "kage" ? Kage
+            : setting.source?.startsWith("addon:") ? Addons.settingsOf(setting.source.slice(6)) : null;
     }
 
     // Times of day every half hour, for the schedules: { value: "21:30", label: "21:30" }.
@@ -53,7 +63,15 @@ Singleton {
         return out;
     }
 
-    readonly property var settings: [
+    // Every row: The Line's own, the Add-ons page's (one per known add-on), and each add-on's page.
+    readonly property var settings: own.concat(AddonStore.known.map(a => ({
+        section: "addons", group: "Add-ons", key: "addon-" + a.id, kind: "addonEntry", label: a.name, sub: a.about,
+        keywords: "addon add-on install remove " + a.packages.join(" "), addon: a
+    }))).concat(Addons.list.filter(m => m.settings).reduce((all, m) => all.concat((Addons.settingsOf(m.id)?.rows ?? []).map(r => Object.assign({
+        section: "addon:" + m.id, source: "addon:" + m.id, keywords: "", sub: "", addonId: m.id
+    }, r))), []))
+
+    readonly property var own: [
         { section: "storage", group: "Disks", key: "disks", kind: "disks", label: "Disks",
           sub: "How full each mounted partition is", keywords: "disk drive partition space free usage ssd nvme usb" },
         { section: "storage", group: "Your home", key: "homeUsage", kind: "homeUsage", label: "What fills your home",
@@ -119,7 +137,10 @@ Singleton {
         { section: "displays", group: "The picked screen", source: "displays", key: "enabled", kind: "toggle", label: "Use this screen",
           sub: "Off: nothing is shown on it", keywords: "disable turn off enable" },
 
-        { section: "displays", group: "Decoy screen", source: "kage", key: "size", kind: "choice", label: "Bigger than the real screen",
+        { section: "kagemusha", group: "Decoy screen", source: "kage", key: "screen", kind: "choice", label: "On the screen",
+          sub: "The real screen the decoy shows on", keywords: "kagemusha decoy screen monitor panel",
+          choices: Quickshell.screens.map(q => ({ value: q.name, label: q.name })) },
+        { section: "kagemusha", group: "Decoy screen", source: "kage", key: "size", kind: "choice", label: "Bigger than the real screen",
           sub: "Apps see this size, the screen shows it scaled down (kagemusha)", keywords: "kagemusha decoy fake virtual resolution 2k 4k 5k evdi mirror",
           choices: [{ value: "off", label: "off" }, { value: "2560x1440@60", label: "2560 × 1440" }, { value: "3840x2160@60", label: "3840 × 2160" }, { value: "5120x2880@60", label: "5120 × 2880" }] },
 
