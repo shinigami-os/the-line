@@ -31,7 +31,16 @@ PanelWindow {
     }
     exclusionMode: ExclusionMode.Ignore
     color: Theme.bg
-    mask: Region {}
+    // No input, unless an add-on's wallpaper takes the clicks on the bare desktop (`wantsInput`): those that reach it
+    // are where no window and no tile is.
+    mask: win.addon && (loader.item?.wantsInput ?? false) ? fullRegion : noRegion
+    Region {
+        id: fullRegion
+        item: loader
+    }
+    Region {
+        id: noRegion
+    }
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "the-line-wallpaper"
 

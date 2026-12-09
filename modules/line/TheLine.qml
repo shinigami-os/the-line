@@ -30,6 +30,23 @@ Scope {
     readonly property bool storyScreen: Welcome.active && Welcome.screen === screenName
     // This screen's surface wants the keyboard (a panel or a dialog open here, or the story).
     readonly property bool keysHere: panelHere || dialogHere || storyScreen
+    // An add-on's overlay here (Rinne's editor) takes every click of the screen, or the keyboard too (through the shell's
+    // one grab over all such screens, not this screen's own).
+    readonly property bool overlayInput: {
+        overlays.count;
+        for (let i = 0; i < overlays.count; ++i)
+            if (overlays.itemAt(i)?.item?.wantsInput ?? false)
+                return true;
+        return false;
+    }
+    readonly property bool overlayKeys: {
+        overlays.count;
+        for (let i = 0; i < overlays.count; ++i)
+            if (overlays.itemAt(i)?.item?.wantsKeys ?? false)
+                return true;
+        return false;
+    }
+    onOverlayKeysChanged: Addons.wantKeys(screenName, win, overlayKeys)
 
     // A fullscreen window on this screen's workspace. Going fullscreen runs in stages, one after the other:
     //   1. the music part leaves the workspace tile,  2. the three tiles fold up into the line,
@@ -152,7 +169,10 @@ Scope {
         LineState.setWithdrawn(screenName, stage >= 3);
     }
     // (a screen unplugged while its line was withdrawn: its name would delay every pulse by a moment, for ever)
-    Component.onDestruction: LineState.setWithdrawn(screenName, false)
+    Component.onDestruction: {
+        LineState.setWithdrawn(screenName, false);
+        Addons.wantKeys(screenName, win, false);
+    }
     onLineEventChanged: if (!lineEvent && stage >= 3) peekLinger.restart()
 
     Timer {
@@ -214,7 +234,7 @@ Scope {
     // and its tiles went on changing a second at a time underneath. It comes back, mapped, as soon as the line is wanted:
     // a peek, a pulse or a gauge (these start a moment late meanwhile, see LineState.lead), a dialog, a flash, keep awake
     // (an idle inhibitor needs a surface), the story, the lock.
-    readonly property bool needed: stage < 3 || target < 3 || peek || lineEvent || keysHere || storyHere
+    readonly property bool needed: stage < 3 || target < 3 || peek || lineEvent || keysHere || storyHere || overlayInput || overlayKeys
         || Power.keepAwake || LineState.flashOn || LineState.alertName !== ""
 
     PanelWindow {
@@ -269,7 +289,7 @@ Scope {
         // Input only where something is: the tiles, or the whole surface while a panel is open on any screen
         // (so a click outside closes it without reaching the window below). While peeking or visualising, the
         // tiles' whole band (to know when the pointer leaves it).
-        mask: root.panelAnywhere || root.dialogHere || root.storyHere ? fullMask
+        mask: root.panelAnywhere || root.dialogHere || root.storyHere || root.overlayInput ? fullMask
             : root.edgePeek || (Visualiser.on && !root.fullscreen) ? bandMask
             : root.stage > 0 ? noMask : tilesMask
         // A new input region reaches Hyprland with the next frame: on a still screen there may be none for a long
@@ -376,6 +396,22 @@ Scope {
                 screenName: root.screenName
                 open: wallStrip.open
                 path: wallStrip.picked
+            }
+
+            // Add-ons' overlays (services/Addons.qml): over the wallpaper's preview, under the tiles.
+            Repeater {
+                id: overlays
+                model: Addons.overlays
+
+                Loader {
+                    required property var modelData
+                    anchors.fill: parent
+                    sourceComponent: Addons.component(modelData.id, "overlay")
+                    onLoaded: {
+                        item.shell = Addons.api;
+                        item.screenName = root.screenName;
+                    }
+                }
             }
 
             // Kira's voice on top of the windows, for one-off lines (power plugged / unplugged).

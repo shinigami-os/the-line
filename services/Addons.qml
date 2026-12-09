@@ -10,6 +10,9 @@ import Quickshell.Services.UPower
 // (/usr/share). The manifest names a QML module and the type it gives each hook:
 //   shell      one object for the whole shell: its keys, its IPC, its launcher tools (`tools`)
 //   wallpaper  { component, label, thumbnail }: a wallpaper, "addon:<id>" in config.json, and its still form (the lock)
+//   overlay    one item per screen on the line's surface, over the wallpaper's preview and under the tiles (an
+//              editor): `wantsInput` takes every click of its screen, `wantsKeys` the keyboard (one focus grab covers
+//              every screen whose overlay wants it; a click elsewhere ends it and `shell.keysLost()` says so)
 //   hypr       a Lua file of key binds, loaded by Hyprland through hypr/addons.lua with The Line's bind()
 // The Line never imports an add-on module: it asks for each type by name, so a missing or broken module only makes that
 // add-on count as absent (logged once), and a screen showing it falls back to its picture.
@@ -26,6 +29,21 @@ Singleton {
     property var previews: ({})   // screen -> id: an add-on wallpaper shown by the picker's preview there
 
     readonly property var wallpapers: list.filter(m => m.wallpaper && !unloaded.includes(m.id))
+    readonly property var overlays: list.filter(m => typeof m.overlay === "string" && m.overlay !== "" && !unloaded.includes(m.id))
+
+    // The line's surfaces whose overlay wants the keyboard (screen -> window): the shell's one focus grab covers them.
+    property var grabSurfaces: ({})
+
+    function wantKeys(screen, window, on) {
+        if ((screen in grabSurfaces) === on)
+            return;
+        const g = Object.assign({}, grabSurfaces);
+        if (on)
+            g[screen] = window;
+        else
+            delete g[screen];
+        grabSurfaces = g;
+    }
 
     // A hook object's value changed by one of its keys (api.readout): the shell shows it (LineState.showReadout).
     signal readout(string name, string text, real level)
@@ -49,6 +67,9 @@ Singleton {
         function readout(name, text, level) {
             root.readout(name, text, level);
         }
+
+        // The focus grab of the overlays ended (a click on another screen, or a window): they let the keyboard go.
+        signal keysLost()
     }
 
     function manifest(id) {
@@ -101,6 +122,15 @@ Singleton {
         else
             p[screen] = id;
         previews = p;
+    }
+
+    // Every add-on's tabs of the cheat sheet (each shell object's `sheet`: [{ name, groups }], as Cheatsheet.tabs).
+    readonly property var sheets: {
+        version;
+        let all = [];
+        for (const id in shells)
+            all = all.concat(shells[id]?.sheet ?? []);
+        return all;
     }
 
     // Every add-on's launcher tools.

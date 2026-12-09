@@ -46,6 +46,13 @@ ShellRoot {
     // and their readouts show in the clock tile.
     readonly property int addons: Addons.list.length
     Binding { target: Addons.api; property: "locked"; value: Lock.locked }
+    // An add-on overlay that takes the keyboard (Rinne's editor): one grab over every screen it is on, so a click on any
+    // of them keeps it; a click anywhere else ends it, and the overlay lets go.
+    HyprlandFocusGrab {
+        windows: Object.values(Addons.grabSurfaces)
+        active: windows.length > 0
+        onCleared: Addons.api.keysLost()
+    }
     Connections {
         target: Addons
 
