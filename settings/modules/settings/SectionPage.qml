@@ -151,6 +151,11 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
+        WheelScroll {
+            id: wheelScroll
+            view: flick
+        }
+
         // Keeps the selected row in view; a row taller than the view keeps its own cursor's line in view.
         function reveal(item) {
             const row = settingsView.currentRow;
@@ -161,13 +166,9 @@ Item {
             const top = item.y;
             const bottom = item.y + item.height;
             if (top < contentY)
-                contentY = Math.max(0, top - 30);
+                wheelScroll.glideTo(Math.max(0, top - 30));
             else if (bottom > contentY + height)
-                contentY = bottom - height + 8;
-        }
-
-        Behavior on contentY {
-            NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
+                wheelScroll.glideTo(bottom - height + 8);
         }
 
         // Inside a tall row: its own cursor's line stays in view.
@@ -177,9 +178,9 @@ Item {
                 return;
             const top = row.mapToItem(list, 0, row.cursorY).y;
             if (top < contentY + 20)
-                contentY = Math.max(0, top - 40);
+                wheelScroll.glideTo(Math.max(0, top - 40));
             else if (top + row.cursorH > contentY + height - 8)
-                contentY = Math.min(list.implicitHeight - height, top + row.cursorH - height + 40);
+                wheelScroll.glideTo(Math.min(list.implicitHeight - height, top + row.cursorH - height + 40));
         }
 
         Connections {

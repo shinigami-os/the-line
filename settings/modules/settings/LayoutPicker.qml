@@ -239,6 +239,10 @@ Item {
             height: Math.min(8, picker.matches.length) * 34
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+
+            WheelScroll {
+                view: found
+            }
             model: picker.searching ? picker.matches : []
             currentIndex: picker.pick
             highlightMoveDuration: 0
