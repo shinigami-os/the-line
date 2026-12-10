@@ -18,6 +18,11 @@ Singleton {
     function fromWallpaper(path) {
         if (path === "")
             return;
+        // an add-on draws it: no picture to read, the accent is Kira violet
+        if (Config.wallpaperKind(path) === "addon") {
+            Config.set("accent", root.kira);
+            return;
+        }
         if (Config.wallpaperKind(path) === "video") {
             Frames.make(path, frame => root.fromPicture(frame));
             return;
@@ -34,8 +39,15 @@ Singleton {
 
     // Setting a wallpaper (the settings app, and the shell's picker): for every screen (screen "", their own ones go), or for one.
     // The same as every screen's takes that screen's own away.
+    // An add-on's wallpaper keeps the picture it replaces (Config.pictureFor), for when the add-on is gone.
     function setWallpaper(path, screen) {
         const before = Config.wallpaperFor(Config.primaryScreen);
+        if (Config.wallpaperKind(path) === "addon") {
+            const was = screen ? Config.pictureFor(screen) : Config.wallpaperKind(Config.wallpaper) === "addon"
+                ? (Config.wallpaperPrevious?.[""] ?? "") : Config.wallpaper;
+            if (was !== "" && Config.wallpaperKind(was) !== "addon")
+                Config.set("wallpaperPrevious", Object.assign({}, Config.wallpaperPrevious ?? {}, { [screen ?? ""]: was }));
+        }
         if (!screen) {
             if (Object.keys(Config.wallpapers ?? {}).length > 0)
                 Config.set("wallpapers", {});

@@ -72,6 +72,9 @@ Singleton {
         return tool.tap ?? keyOf[tool.bind] ?? "";
     }
 
+    // The shell's tools, then the add-ons' (services/Addons.qml: each shell object's `tools`).
+    readonly property var all: list.concat(Addons.tools)
+
     // The empty launcher shows these.
     readonly property var first: ["wallpapers", "clipboard", "visualiser", "shortcuts"]
 
@@ -79,10 +82,10 @@ Singleton {
     function search(query, limit) {
         const q = query.trim().toLowerCase();
         if (q === "")
-            return list.filter(t => first.includes(t.id)).slice(0, limit);
+            return all.filter(t => first.includes(t.id)).slice(0, limit);
         const words = q.split(/\s+/);
         const scored = [];
-        for (const t of list) {
+        for (const t of all) {
             const name = t.name.toLowerCase();
             const all = (name + " " + t.about + " " + t.keywords).toLowerCase().split(/[\s,()/]+/);
             if (!words.every(w => all.some(a => a.startsWith(w))))

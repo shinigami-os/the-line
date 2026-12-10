@@ -358,6 +358,11 @@ bind("SUPER+I", hl.dsp.exec_cmd(SHELL .. "/session/the-line-settings"), { desc =
 bind("CTRL+ALT+Delete", hl.dsp.global("the-line:power"), { desc = "The Line: power menu" })
 bind("XF86PowerOff", hl.dsp.global("the-line:powerButton"), { locked = true, desc = "The Line: power menu (asks first)" })
 
+-- Add-ons (the-line-addons/<id>/hypr.lua, listed by the shell in hypr/addons.lua): their keys go through bind() too, so
+-- Settings > Shortcuts can move them.
+the_line_bind = bind
+load_user("addons")
+
 -- Session
 bind("SUPER+L", hl.dsp.global("the-line:lock"), { desc = "Session: Lock" })
 -- locked: the password may need the other layout

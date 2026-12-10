@@ -9,8 +9,8 @@ import qs.services
 // wallpapers hang under it on ticks, like the workspace numerals under the top line. The accent marker stays in the
 // middle of the line and the strip slides under it: the wallpaper under the marker is the picked one, and the whole
 // screen shows it behind the line and the tiles (WallpaperPreview) before anything is set.
-// Lines (`lanes`: the pictures, the moving ones, one entry more for every new kind), ONE shown at a time, the others
-// one tab away above it; each line keeps its own place.
+// Lines (`lanes`: the pictures, the moving ones, the living ones that add-ons draw ("addon:<id>"), one entry more for
+// every new kind), ONE shown at a time, the others one tab away above it; each line keeps its own place.
 // ←→ pick · ↑↓ change line · Tab: which screen it goes to (every screen, or one) · Enter sets it · Esc leaves it
 // as it was. The mouse: wheel to pick, click a wallpaper to pick it, click the picked one to set it, click above to leave.
 Item {
@@ -27,7 +27,8 @@ Item {
     // The lines: a new kind of wallpaper is one more entry here. A line with nothing on it is not offered.
     readonly property var lanes: [
         { name: "Pictures", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) === "still") },
-        { name: "GIFs and videos", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) !== "still") }
+        { name: "GIFs and videos", files: Wallpapers.files.filter(f => Config.wallpaperKind(f) !== "still") },
+        { name: "Living", files: Addons.wallpapers.map(m => "addon:" + m.id) }
     ].filter(l => l.files.length > 0)
     property int lane: 0
     property var cursors: []
@@ -448,7 +449,8 @@ Item {
                                 Image {
                                     anchors.fill: parent
                                     anchors.margins: 1
-                                    source: !thumb.near ? "" : thumb.kind !== "video" ? "file://" + thumb.modelData
+                                    source: !thumb.near ? "" : thumb.kind === "addon" ? (Addons.thumbnail(Config.addonOf(thumb.modelData)) !== "" ? "file://" + Addons.thumbnail(Config.addonOf(thumb.modelData)) : "")
+                                        : thumb.kind !== "video" ? "file://" + thumb.modelData
                                         : Frames.have[thumb.modelData] ? "file://" + Frames.of(thumb.modelData) : ""
                                     sourceSize.width: strip.thumbW * 2
                                     sourceSize.height: strip.thumbH * 2
@@ -464,7 +466,7 @@ Item {
 
                                 // Moving ones say so, in a corner.
                                 KindBadge {
-                                    kind: thumb.kind
+                                    kind: thumb.kind === "addon" ? "live" : thumb.kind
                                     x: 7
                                     y: parent.height - height - 7
                                 }
@@ -497,7 +499,7 @@ Item {
             elide: Text.ElideMiddle
             textFormat: Text.StyledText
             text: strip.lanes.length === 0 ? "No wallpaper found in Pictures/Wallpapers"
-                : Rich.safe(strip.picked.split("/").pop()) + (strip.picked === strip.inUse ? "<font color=\"" + Theme.muted + "\">  ·  in use</font>" : "")
+                : Rich.safe(Config.wallpaperKind(strip.picked) === "addon" ? Addons.label(Config.addonOf(strip.picked)) : strip.picked.split("/").pop()) + (strip.picked === strip.inUse ? "<font color=\"" + Theme.muted + "\">  ·  in use</font>" : "")
                     + "<font color=\"" + Theme.muted + "\">  ·  " + (strip.cursor + 1) + " / " + strip.files.length + "</font>"
             font.family: Theme.fontMono
             font.pixelSize: 11

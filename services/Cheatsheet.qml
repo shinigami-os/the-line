@@ -23,7 +23,7 @@ Singleton {
         { name: "foot", groups: CheatsheetFoot.groups },
         { name: "zsh", groups: CheatsheetZsh.groups },
         { name: "yazi", groups: CheatsheetYazi.groups }
-    ].filter(t => t.groups.length > 0)
+    ].concat(Addons.sheets).filter(t => t.groups.length > 0)
 
     property double dotfilesRead: 0
 

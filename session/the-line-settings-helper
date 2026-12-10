@@ -11,6 +11,8 @@
 #   face-pam greetd on|off        face sign-in for the login screen (the lock screen has its own services, see install.sh)
 #   power-keys lid|sleep sleep|lock|nothing   closing the lid, the sleep key: logind's own handling (systemd's or
 #                                 elogind's), in /etc/systemd or /etc/elogind, logind.conf.d/50-the-line.conf (the lock before any sleep is hypridle's)
+#   addon install|remove ID       an add-on of The Line, by flux (Kira): rinne, kagemusha or kokuin, with the packages
+#                                 named here for that id, never names from the caller
 set -u
 umask 022
 
@@ -200,7 +202,28 @@ power-keys)
         pkill -HUP -x elogind-daemon 2>/dev/null || pkill -HUP -x elogind 2>/dev/null || true
     fi
     ;;
+addon)
+    case "${3:-}" in
+    rinne) pkgs="kira-the-line-rinne" ;;
+    kagemusha) pkgs="kira-kagemusha" ;;
+    kokuin) pkgs="kira-kokuin kira-kokuin-cli" ;;   # the app first: it needs the CLI
+    *) die "rinne, kagemusha or kokuin" ;;
+    esac
+    case "${2:-}" in
+    install | remove) ;;
+    *) die "addon install|remove ID" ;;
+    esac
+    command -v flux >/dev/null 2>&1 || die "flux isn't here: install the add-on with your distribution's packages"
+    if [ "$2" = install ]; then
+        # shellcheck disable=SC2086 # the fixed names above, one word each
+        flux install -y $pkgs || die "flux couldn't install it"
+    else
+        for p in $pkgs; do
+            flux remove "$p" || die "flux couldn't remove $p"
+        done
+    fi
+    ;;
 *)
-    die "usage: the-line-settings-helper hostname|timezone|ntp|time|charge-limit|face|face-pam|power-keys ..."
+    die "usage: the-line-settings-helper hostname|timezone|ntp|time|charge-limit|face|face-pam|power-keys|addon ..."
     ;;
 esac

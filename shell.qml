@@ -41,6 +41,25 @@ ShellRoot {
 
     Alerts {}
     PowerKey {}
+
+    // Add-ons (services/Addons.qml): found at start, their shell objects made then. They get the lock's state from here,
+    // and their readouts show in the clock tile.
+    readonly property int addons: Addons.list.length
+    Binding { target: Addons.api; property: "locked"; value: Lock.locked }
+    // An add-on overlay that takes the keyboard (Rinne's editor): one grab over every screen it is on, so a click on any
+    // of them keeps it; a click anywhere else ends it, and the overlay lets go.
+    HyprlandFocusGrab {
+        windows: Object.values(Addons.grabSurfaces)
+        active: windows.length > 0
+        onCleared: Addons.api.keysLost()
+    }
+    Connections {
+        target: Addons
+
+        function onReadout(name, text, level) {
+            LineState.showReadout(name, text, level);
+        }
+    }
     // (a service is made when first used: this one has to look for the keyboard's backlight before the first key press)
     readonly property bool hasKbdBacklight: KbdBacklight.available
     // (the same for the floating apps: its loop that keeps their size and place is only running once it is made, and it was
@@ -335,6 +354,16 @@ ShellRoot {
     // qs -p <path> ipc call line <function> ...
     IpcHandler {
         target: "line"
+
+        // after an add-on is installed or removed: the folders read again
+        function addonRefresh(): void {
+            Addons.refresh();
+        }
+
+        // before an add-on's files are removed: its objects let go, its wallpapers back to their pictures
+        function addonUnload(id: string): void {
+            Addons.unload(id);
+        }
 
         function notify(app: string, title: string, body: string): void {
             Notifs.push(app, title, body);

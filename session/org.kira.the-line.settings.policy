@@ -6,7 +6,7 @@
   <vendor>Kira Linux</vendor>
   <action id="org.kira.the-line.settings">
     <description>Change a system setting</description>
-    <message>Settings needs your password to change this computer's name, time, battery or face sign-in.</message>
+    <message>Settings needs your password to change this computer's name, time, battery or face sign-in, or to install or remove an add-on.</message>
     <icon_name>the-line-settings</icon_name>
     <defaults>
       <allow_any>no</allow_any>
