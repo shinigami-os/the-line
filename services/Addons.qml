@@ -283,6 +283,9 @@ Singleton {
 
         path: Quickshell.env("HOME") + "/.config/the-line/hypr/addons.lua"
         blockLoading: true
+        // written before Hyprland is told to reload: an asynchronous write lost that race, and an add-on's keys stayed
+        // unbound until the next reload
+        blockWrites: true
         printErrors: false
         onLoaded: {
             exists = true;
