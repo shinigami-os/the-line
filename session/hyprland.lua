@@ -473,6 +473,9 @@ load_user("input")     -- written by The Line from config.json (Settings > Input
 load_user("apps")
 -- The settings app floats at the size it is drawn for, centred.
 hl.window_rule({ match = { class = "^(the-line-settings)$" }, float = true, size = "1120 740" })
+-- Flameshot's capture (session/the-line-shot) covers its screen from its first frame: mapped fullscreen, not tiled
+-- first and then grown, and with no animation.
+hl.window_rule({ match = { class = "^(flameshot)$" }, fullscreen = true, no_anim = true })
 -- howdy's "Identifying you... Scanned 15 frames" window (howdy-gtk, opened by the face scan on the lock screen): never
 -- seen, never focused. Its title is translated by howdy, so the class howdy gives it is matched too.
 hl.window_rule({ match = { title = "^Howdy Authentication" }, float = true, opacity = "0 override 0 override", no_anim = true, no_focus = true, no_shadow = true, no_blur = true, border_size = 0, move = "-4000 -4000" })
