@@ -478,3 +478,4 @@ say
 printf '%sThe Line is installed.%s Log out and choose "The Line" in the session list of your login screen.\n' "$green" "$plain"
 say "The first login tells the story of the line (it is replayed by typing \"welcome\" in the launcher)."
 [ -n "$greeter" ] || say "${dim}Its own login screen: sudo ${tree#"$dest"}/greeter/install-greetd (Kira's greetd setup), or ./install.sh --greeter.${plain}"
+say "${dim}Add-ons (Rinne, Kagemusha, Kokuin): Settings > Add-ons on Kira, or each one built from its repo (see the README).${plain}"

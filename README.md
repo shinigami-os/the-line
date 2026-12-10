@@ -180,6 +180,24 @@ optional:
   "clipboardMax": 200, "clipboardImages": true, "clipboardWipeOnLogin": false }
 ```
 
+## Add-ons
+
+The Line takes add-ons: packages that plug into it, and that it never depends on. Settings › Add-ons lists the ones it
+knows, installs and removes them (on Kira, through flux and your password), and opens their pages:
+
+| Add-on | What it does | On Kira |
+|---|---|---|
+| [Rinne](https://github.com/shinigami-os/the-line-rinne) | Conway's Game of Life as a living wallpaper across the screens, with its editor, its pattern catalogue and its page in Settings | `kira-the-line-rinne` |
+| [Kagemusha](https://github.com/shinigami-os/kagemusha) | a decoy screen: apps see a bigger one, the panel shows it scaled down | `kira-kagemusha` |
+| [Kokuin](https://github.com/shinigami-os/kokuin) | how the computer boots, from the power button to the desktop | `kira-kokuin` |
+
+Elsewhere, each one builds from its repo (Rinne: `cmake --install build --prefix /usr`). An add-on of the shell is a
+folder `the-line-addons/<id>/` with an `addon.json` manifest, in `/usr/share` or `~/.local/share` (yours first). The
+manifest names a QML module and the type it gives each hook: the shell, a wallpaper (`"addon:<id>"` in `config.json`),
+an overlay over the windows, figures in the dashboard, a page in Settings, keys. The Line asks for each type by name, so
+a missing or broken add-on only counts as absent, and a screen showing its wallpaper gets its picture back.
+`services/Addons.qml` documents the hooks; after an install or a removal, `qs -p . ipc call line addonRefresh`.
+
 ## Under the hood
 
 ```
