@@ -1,5 +1,5 @@
 #!/bin/sh
-# Area screenshot (launcher: Tools).
+# Area screenshot (Print, SUPER+SHIFT+S, launcher: Tools).
 # With Flameshot: its editor, straight on the focused screen (no "which monitor?" prompt; Flameshot numbers the
 # screens like Hyprland's monitor ids). Its defaults: session/flameshot.ini.
 # Without it: to the clipboard, any screen or several, the screens frozen while you select: each one is captured

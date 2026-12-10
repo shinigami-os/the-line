@@ -137,6 +137,10 @@ Item {
         height: modes.shownRows * 34
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+
+        WheelScroll {
+            view: list
+        }
         model: modes.open ? modes.sizes : []
         currentIndex: modes.cursor
         highlightMoveDuration: 0

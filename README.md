@@ -157,7 +157,7 @@ them is your job (`EASTER_EGGS.md` has the spoilers).
 | `Super+N` · `Super+A` · `Super+P` | notifications and calendar · quick settings · performance |
 | `Super+T` · `Super+M` · `Super+V` · `Super+;` | wallpapers · music visualiser · clipboard · emoji |
 | `Super+I` · `Super+L` · `Super+F1` · `Ctrl+Alt+Delete` | settings · lock · every shortcut · power menu |
-| `Print` · `Super+Shift+S` · `Super+Alt+R` | screenshot · Flameshot · record an area |
+| `Print` or `Super+Shift+S` · `Super+Alt+R` | screenshot an area · record an area |
 
 Every one of them can be moved or turned off in Settings › Shortcuts. In your own Hyprland config the shell's
 shortcuts are global shortcuts under the `the-line` app id: `hl.bind("SUPER+N", hl.dsp.global("the-line:notifications"))`.
