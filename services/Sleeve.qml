@@ -7,20 +7,20 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// The stash (working name): a floating window put away in one move, kept running out of sight, brought back to its old
-// place on whichever screen and workspace you are on. One key, SUPER+S by default (the global the-line:stash, so any key
+// Sleeve: a floating window put away in one move, kept running out of sight, brought back to its old
+// place on whichever screen and workspace you are on. One key, SUPER+S by default (the global the-line:sleeve, so any key
 // or mouse button can hold it):
 //   tap   on a floating window: it collapses to its centre and runs along a line into the pointer (a hidden special
 //         workspace holds it meanwhile). Anywhere else: the container opens and stays until a click.
 //   hold  the container opens at the pointer (Point): one line out of it for each window, aimed at the place that window
 //         goes back to. Flick toward one and let go.
 // Kept until logout: the list is in $XDG_RUNTIME_DIR, and a restarted shell finds its windows again in the workspace.
-// The overlays that draw all this are modules/desktop/StashOverlay.qml, one per screen; they play `flight` and call back.
+// The overlays that draw all this are modules/desktop/SleeveOverlay.qml, one per screen; they play `flight` and call back.
 Singleton {
     id: root
 
-    readonly property string workspace: "special:the-line-stash"
-    readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line-stash.json"
+    readonly property string workspace: "special:the-line-sleeve"
+    readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line-sleeve.json"
 
     // Put away, oldest first: { address (no 0x), cls, title, x, y, w, h, screen } (x, y on that screen, top-left).
     property var items: []
@@ -404,7 +404,7 @@ Singleton {
     property string activeBefore: ""   // the one before it
 
     function windowOpened(addr) {
-        if (!Config.stashAuto)
+        if (!Config.sleeveAuto)
             return;
         // Hyprland usually focuses the new window before it says it opened
         const opener = activeNow === addr ? activeBefore : activeNow;

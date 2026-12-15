@@ -277,8 +277,8 @@ Singleton {
           choices: [{ value: false, label: "the next one (3 → 4)" }, { value: true, label: "the previous one (4 → 3)" }] },
         { section: "workspaces", group: "Apps on their workspace", key: "workspaceApps", kind: "workspaceApps", label: "Apps on their workspace",
           sub: "An app listed here always opens on its workspace", keywords: "rule bind assign app open" },
-        { section: "workspaces", group: "Floating apps", key: "stashAuto", kind: "toggle", label: "Put away a floating window that opens one",
-          sub: "A window it opens tiled won't be hidden under it · SUPER + S brings it back", keywords: "stash put away hide auto floating open file manager" },
+        { section: "workspaces", group: "Floating apps", key: "sleeveAuto", kind: "toggle", label: "Put away a floating window that opens one",
+          sub: "A window it opens tiled won't be hidden under it · SUPER + S brings it back", keywords: "sleeve stash put away hide auto floating open file manager" },
         { section: "workspaces", group: "Floating apps", key: "floating", kind: "floatingApps", label: "Remembered floating apps",
           sub: "Set floating with SUPER + ALT + Space: they open floating, where you left them", keywords: "float window size place remember forget" },
 

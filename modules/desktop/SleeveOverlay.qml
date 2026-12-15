@@ -8,7 +8,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.services
 
-// One screen's part of the stash (services/Stash.qml): the container when it is open here, and the moves that start
+// One screen's part of Sleeve (services/Sleeve.qml): the container when it is open here, and the moves that start
 // here (a window running into the pointer, a window growing back out to its place). Drawn on the line's surface, over
 // the windows.
 Item {
@@ -17,8 +17,8 @@ Item {
     required property var screen   // this surface's ShellScreen
 
     readonly property string screenName: screen.name
-    readonly property bool openHere: Stash.openScreen === screenName
-    readonly property var flight: (Stash.flight?.screen ?? "") === screenName ? Stash.flight : null
+    readonly property bool openHere: Sleeve.openScreen === screenName
+    readonly property var flight: (Sleeve.flight?.screen ?? "") === screenName ? Sleeve.flight : null
 
     function lerp(a, b, t) {
         return a + (b - a) * t;
@@ -75,7 +75,7 @@ Item {
         property var entries: []
         property point anchor
         property real draw: 0
-        readonly property var picked: overlay.openHere && Stash.selected >= 0 ? entries[Stash.selected] ?? null : null
+        readonly property var picked: overlay.openHere && Sleeve.selected >= 0 ? entries[Sleeve.selected] ?? null : null
 
         anchors.fill: parent
         visible: entries.length > 0
@@ -86,8 +86,8 @@ Item {
             function onOpenHereChanged() {
                 if (overlay.openHere) {
                     closing.stop();
-                    box.entries = Stash.entries;
-                    box.anchor = Stash.anchor;
+                    box.entries = Sleeve.entries;
+                    box.anchor = Sleeve.anchor;
                     box.opacity = 1;
                     box.draw = 0;
                     opening.restart();
@@ -137,7 +137,7 @@ Item {
                 y1: box.anchor.y
                 x2: overlay.lerp(box.anchor.x, modelData.x, box.draw)
                 y2: overlay.lerp(box.anchor.y, modelData.y, box.draw)
-                color: overlay.openHere && Stash.selected === index ? Theme.text : Theme.borderStrong
+                color: overlay.openHere && Sleeve.selected === index ? Theme.text : Theme.borderStrong
             }
         }
 
@@ -180,8 +180,8 @@ Item {
 
                 required property var modelData
                 required property int index
-                readonly property var item: Stash.items[modelData.index] ?? null
-                readonly property bool lit: overlay.openHere && Stash.selected === index
+                readonly property var item: Sleeve.items[modelData.index] ?? null
+                readonly property bool lit: overlay.openHere && Sleeve.selected === index
                 readonly property string icon: overlay.appIcon(item?.cls ?? "")
                 property real shown: 0
 
@@ -243,7 +243,7 @@ Item {
         // The pick's name, beside its tile, away from the pointer, on a strip of surface (it lands on any window).
         Rectangle {
             readonly property var e: box.picked
-            readonly property var item: e ? Stash.items[e.index] ?? null : null
+            readonly property var item: e ? Sleeve.items[e.index] ?? null : null
             readonly property bool toRight: (e?.x ?? 0) >= box.anchor.x
 
             visible: e !== null
@@ -264,7 +264,7 @@ Item {
                         return "";
                     const app = overlay.appName(item.cls);
                     // two windows of one app: their titles tell them apart
-                    const twins = Stash.items.filter(x => x.cls === item.cls).length > 1;
+                    const twins = Sleeve.items.filter(x => x.cls === item.cls).length > 1;
                     return twins && item.title !== "" ? app + "  " + (item.title.length > 40 ? item.title.slice(0, 39) + "…" : item.title) : app;
                 }
                 font.family: Theme.fontMono
@@ -281,12 +281,12 @@ Item {
         enabled: overlay.openHere
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
-        onPositionChanged: mouse => Stash.pointerAt(mouse.x, mouse.y)
+        onPositionChanged: mouse => Sleeve.pointerAt(mouse.x, mouse.y)
         onPressed: mouse => {
             if (mouse.button === Qt.LeftButton)
-                Stash.clickAt(mouse.x, mouse.y);
+                Sleeve.clickAt(mouse.x, mouse.y);
             else
-                Stash.close();
+                Sleeve.close();
         }
     }
 
@@ -311,7 +311,7 @@ Item {
         visible: running
 
         // the pointer on this screen, live: the line ends where it is now, not where it was
-        readonly property point tip: Qt.point(Stash.pointer.x - overlay.screen.x, Stash.pointer.y - overlay.screen.y)
+        readonly property point tip: Qt.point(Sleeve.pointer.x - overlay.screen.x, Sleeve.pointer.y - overlay.screen.y)
         readonly property point centre: Qt.point(rect.x + rect.w / 2, rect.y + rect.h / 2)
         readonly property point dot: Qt.point(overlay.lerp(centre.x, tip.x, run), overlay.lerp(centre.y, tip.y, run))
 
@@ -343,7 +343,7 @@ Item {
             waiting = false;
             captureLimit.stop();
             drawn.stop();
-            Stash.hideNow(f.id);
+            Sleeve.hideNow(f.id);
             seq.restart();
         }
 
@@ -409,7 +409,7 @@ Item {
                     away.running = false;
                     away.address = "";
                     if (id !== undefined)
-                        Stash.landed(id);
+                        Sleeve.landed(id);
                 }
             }
         }
@@ -520,7 +520,7 @@ Item {
                 }
             }
             ScriptAction {
-                script: Stash.placeNow(back.f?.id)
+                script: Sleeve.placeNow(back.f?.id)
             }
             PauseAnimation {
                 duration: 80
@@ -536,7 +536,7 @@ Item {
                     const id = back.f?.id;
                     back.running = false;
                     if (id !== undefined)
-                        Stash.landed(id);
+                        Sleeve.landed(id);
                 }
             }
         }
@@ -613,7 +613,7 @@ Item {
                 duration: Anim.exitFade
             }
             ScriptAction {
-                script: Stash.landed(empty.f?.id)
+                script: Sleeve.landed(empty.f?.id)
             }
         }
     }
