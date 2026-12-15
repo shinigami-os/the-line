@@ -388,7 +388,26 @@ ShellRoot {
         // The open container as it is drawn: where it came out, its lines, the pick.
         function state(): string {
             return JSON.stringify({ screen: Sleeve.openScreen, mode: Sleeve.mode, anchor: [Sleeve.anchor.x, Sleeve.anchor.y], selected: Sleeve.selected,
-                entries: Sleeve.entries.map(e => ({ index: e.index, x: Math.round(e.x), y: Math.round(e.y), rect: e.rect })), flight: Sleeve.flight?.kind ?? "" });
+                entries: Sleeve.entries.map(e => ({ window: e.item.title, x: Math.round(e.x), y: Math.round(e.y), rect: e.rect })), flight: Sleeve.flight?.kind ?? "",
+                thread: { dir: Sleeve.threadDir, side: Sleeve.threadSide, offset: Sleeve.offset, files: Sleeve.files.length, picked: Sleeve.pickedFile, lit: Sleeve.threadLit },
+                catching: Sleeve.catchScreen });
+        }
+
+        // Files as if dropped on the thread (paths, one per line): what a caught drop keeps.
+        function keep(paths: string): void {
+            Sleeve.keep(paths.split("\n").filter(p => p.startsWith("/")));
+        }
+
+        function files(): string {
+            return JSON.stringify(Sleeve.files);
+        }
+
+        function scroll(step: int): void {
+            Sleeve.scroll(step);
+        }
+
+        function remove(id: string): void {
+            Sleeve.removeFile(id);
         }
 
         // The pointer over the open container at x, y (on its screen): what a flick picks.

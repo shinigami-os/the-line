@@ -69,16 +69,38 @@ Item {
 
     // ------------------------------------------------------------------ the container
 
+    // The open container holds the pointer on this screen: its moves pick, a click on a tile brings that window back,
+    // anywhere else closes, the wheel moves along the files' thread. (Under the files' tags, which take their own clicks.)
+    MouseArea {
+        anchors.fill: parent
+        enabled: overlay.openHere
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+        onPositionChanged: mouse => Sleeve.pointerAt(mouse.x, mouse.y)
+        onPressed: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                Sleeve.clickAt(mouse.x, mouse.y);
+            else
+                Sleeve.close();
+        }
+        onWheel: wheel => Sleeve.scroll(wheel.angleDelta.y < 0 === (Sleeve.threadDir > 0) ? 1 : -1)
+    }
+
     Item {
         id: box
 
+        property bool live: false
         property var entries: []
         property point anchor
+        property int dir: 1
+        property int side: 1
         property real draw: 0
         readonly property var picked: overlay.openHere && Sleeve.selected >= 0 ? entries[Sleeve.selected] ?? null : null
+        readonly property int shownFiles: Math.max(0, Math.min(Sleeve.maxShown, Sleeve.files.length - Sleeve.offset))
+        readonly property real threadLen: Sleeve.threadLead + Sleeve.threadStep * shownFiles
 
         anchors.fill: parent
-        visible: entries.length > 0
+        visible: live
 
         Connections {
             target: overlay
@@ -88,17 +110,21 @@ Item {
                     closing.stop();
                     box.entries = Sleeve.entries;
                     box.anchor = Sleeve.anchor;
+                    box.dir = Sleeve.threadDir;
+                    box.side = Sleeve.threadSide;
                     box.opacity = 1;
                     box.draw = 0;
+                    box.live = true;
                     opening.restart();
-                } else if (box.entries.length > 0) {
+                } else if (box.live) {
                     opening.stop();
                     closing.restart();
                 }
             }
         }
 
-        // The lines draw themselves out of the pointer; the tiles arrive after them, one after the other.
+        // The lines draw themselves out of the pointer, the thread drops; the tiles and tags arrive after them, one after
+        // the other.
         NumberAnimation {
             id: opening
             target: box
@@ -123,7 +149,10 @@ Item {
                 to: 0
                 duration: Anim.exitFade
             }
-            onFinished: box.entries = []
+            onFinished: {
+                box.live = false;
+                box.entries = [];
+            }
         }
 
         Repeater {
@@ -180,7 +209,7 @@ Item {
 
                 required property var modelData
                 required property int index
-                readonly property var item: Sleeve.items[modelData.index] ?? null
+                readonly property var item: modelData.item ?? null
                 readonly property bool lit: overlay.openHere && Sleeve.selected === index
                 readonly property string icon: overlay.appIcon(item?.cls ?? "")
                 property real shown: 0
@@ -243,7 +272,7 @@ Item {
         // The pick's name, beside its tile, away from the pointer, on a strip of surface (it lands on any window).
         Rectangle {
             readonly property var e: box.picked
-            readonly property var item: e ? Sleeve.items[e.index] ?? null : null
+            readonly property var item: e?.item ?? null
             readonly property bool toRight: (e?.x ?? 0) >= box.anchor.x
 
             visible: e !== null
@@ -264,7 +293,7 @@ Item {
                         return "";
                     const app = overlay.appName(item.cls);
                     // two windows of one app: their titles tell them apart
-                    const twins = Sleeve.items.filter(x => x.cls === item.cls).length > 1;
+                    const twins = Sleeve.windows.filter(x => x.cls === item.cls).length > 1;
                     return twins && item.title !== "" ? app + "  " + (item.title.length > 40 ? item.title.slice(0, 39) + "…" : item.title) : app;
                 }
                 font.family: Theme.fontMono
@@ -272,21 +301,349 @@ Item {
                 color: Theme.text
             }
         }
+
+        // ---- the files' thread: straight down from the pointer (up near the bottom edge), newest first
+
+        Rectangle {
+            visible: Sleeve.files.length > 0
+            x: box.anchor.x
+            y: box.dir > 0 ? box.anchor.y : box.anchor.y - height
+            width: 1
+            height: box.threadLen * box.draw
+            color: Sleeve.threadLit && overlay.openHere ? Theme.text : Theme.borderStrong
+
+            Behavior on height {
+                enabled: box.draw >= 1
+                NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
+            }
+        }
+
+        // more further down: a few dots after the last tag
+        Column {
+            visible: Sleeve.offset + box.shownFiles < Sleeve.files.length
+            x: box.anchor.x
+            y: box.dir > 0 ? box.anchor.y + box.threadLen + 3 : box.anchor.y - box.threadLen - 3 - height
+            spacing: 2
+            opacity: box.draw
+
+            Repeater {
+                model: 4
+
+                Rectangle {
+                    width: 1
+                    height: 2
+                    color: Theme.borderStrong
+                }
+            }
+        }
+
+        // where the thread is: "1–5 of 8", or how many files (on a strip of surface, like the names)
+        Rectangle {
+            visible: Sleeve.files.length > 0
+            x: box.side > 0 ? box.anchor.x + 8 : box.anchor.x - 8 - width
+            y: box.dir > 0 ? box.anchor.y + box.threadLen + 2 : box.anchor.y - box.threadLen - 2 - height
+            width: count.implicitWidth + 14
+            height: 18
+            opacity: box.draw
+            color: Theme.surface
+
+            Text {
+                id: count
+
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: {
+                    const n = Sleeve.files.length;
+                    if (n > Sleeve.maxShown)
+                        return (Sleeve.offset + 1) + "–" + (Sleeve.offset + box.shownFiles) + " of " + n;
+                    return n === 1 ? "1 file" : n + " files";
+                }
+                font.family: Theme.fontMono
+                font.pixelSize: 10
+                color: Theme.muted
+            }
+        }
+
+        Repeater {
+            model: box.live ? Sleeve.files : []
+
+            Item {
+                id: tag
+
+                required property var modelData
+                required property int index
+                readonly property int k: index - Sleeve.offset
+                readonly property bool inView: k >= 0 && k < Sleeve.maxShown
+                // above the first shown: back in the pointer; past the last: down the thread, out of sight
+                readonly property real slot: k < 0 ? -0.9 : k >= Sleeve.maxShown ? Sleeve.maxShown - 0.3 : k
+                readonly property bool lit: overlay.openHere && Sleeve.pickedFile === modelData.id
+                property real shown: 0
+
+                x: box.side > 0 ? box.anchor.x - 13 : box.anchor.x + 14 - width
+                y: box.anchor.y + box.dir * (Sleeve.threadLead + Sleeve.threadStep * slot + Sleeve.threadStep / 2 - 4 * (1 - shown)) - 13
+                width: row.implicitWidth
+                height: 26
+                opacity: inView ? shown : 0
+
+                Behavior on y {
+                    enabled: tag.shown >= 1
+                    NumberAnimation { duration: Anim.base; easing.type: Anim.easing }
+                }
+                Behavior on opacity {
+                    enabled: tag.shown >= 1
+                    NumberAnimation { duration: Anim.base }
+                }
+
+                Component.onCompleted: tagArrive.start()
+
+                SequentialAnimation {
+                    id: tagArrive
+
+                    PauseAnimation {
+                        duration: Anim.itemStart + Math.max(0, tag.k) * Anim.stagger
+                    }
+                    NumberAnimation {
+                        target: tag
+                        property: "shown"
+                        to: 1
+                        duration: Anim.base
+                        easing.type: Anim.easing
+                    }
+                }
+
+                // Hover picks it; drag it off the thread into any app; the middle button takes it off.
+                MouseArea {
+                    id: grab
+
+                    property point at
+                    property bool dragging: false
+
+                    anchors.fill: parent
+                    enabled: tag.inView && overlay.openHere && !Sleeve.dragOut
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    onEntered: Sleeve.pickFile(tag.modelData.id)
+                    onPressed: mouse => {
+                        if (mouse.button === Qt.MiddleButton) {
+                            Sleeve.removeFile(tag.modelData.id);
+                            return;
+                        }
+                        at = Qt.point(mouse.x, mouse.y);
+                        dragging = false;
+                        // the picture that follows the pointer during the drag
+                        square.grabToImage(result => dragger.grab = result);
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed || dragging || Math.hypot(mouse.x - at.x, mouse.y - at.y) < 6)
+                            return;
+                        dragging = true;
+                        overlay.dragOut(tag.modelData);
+                    }
+                }
+
+                Row {
+                    id: row
+
+                    layoutDirection: box.side > 0 ? Qt.LeftToRight : Qt.RightToLeft
+                    spacing: 6
+
+                    Rectangle {
+                        id: square
+
+                        width: 26
+                        height: 26
+                        color: Theme.surface
+                        border.width: 1
+                        border.color: tag.lit ? Theme.text : Theme.borderStrong
+
+                        IconImage {
+                            anchors.centerIn: parent
+                            implicitSize: 16
+                            source: overlay.fileIcon(tag.modelData)
+                            opacity: tag.modelData.gone ? 0.4 : 1
+                        }
+                        Rectangle {
+                            visible: tag.lit
+                            x: -1
+                            y: -2
+                            width: 14
+                            height: 3
+                            color: Theme.accent
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: words.implicitWidth + 14
+                        height: 20
+                        color: Theme.surface
+
+                        Row {
+                            id: words
+
+                            anchors.centerIn: parent
+                            layoutDirection: Qt.LeftToRight
+                            spacing: 8
+
+                            Text {
+                                textFormat: Text.PlainText
+                                text: tag.modelData.name.length > 34 ? tag.modelData.name.slice(0, 33) + "…" : tag.modelData.name
+                                font.family: Theme.fontMono
+                                font.pixelSize: 10
+                                font.strikeout: tag.modelData.gone
+                                color: tag.modelData.gone ? Theme.muted : Theme.text
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                text: overlay.sizeText(tag.modelData)
+                                font.family: Theme.fontMono
+                                font.pixelSize: 10
+                                color: Theme.muted
+                            }
+                            Text {
+                                visible: tag.modelData.link
+                                textFormat: Text.PlainText
+                                text: tag.modelData.gone ? "gone" : "link"
+                                font.family: Theme.fontMono
+                                font.pixelSize: 10
+                                color: tag.modelData.gone ? Theme.muted : Theme.accent
+                            }
+                            Text {
+                                visible: tag.lit
+                                textFormat: Text.PlainText
+                                text: "×"
+                                font.family: Theme.fontMono
+                                font.pixelSize: 12
+                                color: cross.containsMouse ? Theme.error : Theme.muted
+
+                                MouseArea {
+                                    id: cross
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    hoverEnabled: true
+                                    onClicked: Sleeve.removeFile(tag.modelData.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    // The open container holds the pointer on this screen: its moves pick, a click on a tile brings that window back,
-    // anywhere else closes.
-    MouseArea {
+    // ---- dragging a file out: a normal drag, the line's surface lets go of the pointer meanwhile (Sleeve.dragOut)
+
+    Item {
+        id: dragger
+
+        property var grab: null
+
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction
+        Drag.hotSpot: Qt.point(13, 13)
+        Drag.onDragFinished: Sleeve.dragOut = false
+    }
+
+    function dragOut(file) {
+        Sleeve.startDragOut();
+        dragger.Drag.mimeData = { "text/uri-list": Sleeve.urlOf(file) + "\r\n" };
+        dragger.Drag.imageSource = dragger.grab?.url ?? "";
+        dragger.Drag.active = true;
+    }
+
+    function sizeText(file) {
+        if (file.pending)
+            return "…";
+        const b = file.bytes;
+        if (b < 0)
+            return "folder";
+        const mb = 1024 * 1024;
+        return b >= 1024 * mb ? (b / 1024 / mb).toFixed(1) + " GB" : b >= mb ? (b / mb).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+    }
+
+    // The icon theme's picture for a kind of file, by its extension.
+    function fileIcon(file) {
+        if (file.bytes < 0)
+            return Quickshell.iconPath("folder", true);
+        const ext = file.name.includes(".") ? file.name.replace(/^.*\./, "").toLowerCase() : "";
+        const kinds = [
+            [["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "heic", "tif", "tiff"], "image-x-generic"],
+            [["mp4", "mkv", "webm", "mov", "avi", "m4v"], "video-x-generic"],
+            [["mp3", "flac", "ogg", "opus", "wav", "m4a"], "audio-x-generic"],
+            [["pdf"], "application-pdf"],
+            [["ods", "xlsx", "xls", "csv"], "x-office-spreadsheet"],
+            [["odt", "docx", "doc", "rtf"], "x-office-document"],
+            [["odp", "pptx", "ppt"], "x-office-presentation"],
+            [["zip", "tar", "gz", "xz", "zst", "7z", "rar", "bz2"], "package-x-generic"],
+            [["sh", "py", "js", "qml", "lua", "c", "cpp", "rs", "go"], "text-x-script"]
+        ];
+        const hit = kinds.find(k => k[0].includes(ext));
+        return Quickshell.iconPath(hit ? hit[1] : "text-x-generic", true) || Quickshell.iconPath("text-x-generic", true);
+    }
+
+    // ---- catching a file: a thread drops from the pointer, its hook waits for the drop
+
+    DropArea {
         anchors.fill: parent
-        enabled: overlay.openHere
-        hoverEnabled: true
-        acceptedButtons: Qt.AllButtons
-        onPositionChanged: mouse => Sleeve.pointerAt(mouse.x, mouse.y)
-        onPressed: mouse => {
-            if (mouse.button === Qt.LeftButton)
-                Sleeve.clickAt(mouse.x, mouse.y);
+        enabled: Sleeve.probeScreen === overlay.screenName || Sleeve.catchScreen !== ""
+        onEntered: drag => {
+            if (!Sleeve.dragEntered(overlay.screenName, drag.hasUrls))
+                drag.accepted = false;
+        }
+        onExited: Sleeve.dragLeft(overlay.screenName)
+        onDropped: drop => {
+            if (Sleeve.catchScreen === "")
+                return;
+            drop.accept(Qt.CopyAction);
+            Sleeve.dropped(overlay.screenName, drop.urls);
+        }
+    }
+
+    Item {
+        id: hook
+
+        readonly property point tip: Qt.point(Sleeve.pointer.x - overlay.screen.x, Sleeve.pointer.y - overlay.screen.y)
+        readonly property bool here: Sleeve.catchScreen !== "" && tip.x >= 0 && tip.y >= 0 && tip.x < overlay.width && tip.y < overlay.height
+        property real len: 0
+
+        anchors.fill: parent
+        visible: len > 0
+
+        onHereChanged: {
+            if (here)
+                hookDrop.restart();
             else
-                Sleeve.close();
+                len = 0;
+        }
+
+        NumberAnimation {
+            id: hookDrop
+            target: hook
+            property: "len"
+            from: 0
+            to: 40
+            duration: Anim.base
+            easing.type: Anim.easing
+        }
+
+        Rectangle {
+            x: hook.tip.x
+            y: hook.tip.y
+            width: 1
+            height: hook.len
+            color: Theme.text
+        }
+        // an open hook: a cup of three sides
+        Item {
+            x: hook.tip.x - 7
+            y: hook.tip.y + hook.len
+            width: 14
+            height: 10
+            opacity: hook.len >= 30 ? 1 : 0
+
+            Rectangle { width: 1; height: parent.height; color: Theme.accent }
+            Rectangle { x: parent.width - 1; width: 1; height: parent.height; color: Theme.accent }
+            Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.accent }
         }
     }
 
@@ -558,7 +915,99 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------ nothing put away
+    // ------------------------------------------------------------------ caught: the file climbs the thread
+
+    Item {
+        id: caught
+
+        readonly property var f: overlay.flight?.kind === "caught" ? overlay.flight : null
+        readonly property point tip: Qt.point(Sleeve.pointer.x - overlay.screen.x, Sleeve.pointer.y - overlay.screen.y)
+        property real climb: 0
+        property real fade: 1
+        property bool running: false
+        property var file: ({ name: "", bytes: 0 })
+
+        anchors.fill: parent
+        visible: running
+
+        onFChanged: {
+            if (!f || running)
+                return;
+            file = { name: f.name, bytes: 0 };
+            climb = 0;
+            fade = 1;
+            running = true;
+            climbing.restart();
+        }
+
+        // From the hook up the thread into the pointer; the thread shortens behind it.
+        SequentialAnimation {
+            id: climbing
+
+            NumberAnimation {
+                target: caught
+                property: "climb"
+                to: 1
+                duration: Anim.d(260)
+                easing.type: Anim.easing
+            }
+            NumberAnimation {
+                target: caught
+                property: "fade"
+                to: 0
+                duration: Anim.exitFade
+            }
+            ScriptAction {
+                script: {
+                    const id = caught.f?.id;
+                    caught.running = false;
+                    if (id !== undefined)
+                        Sleeve.landed(id);
+                }
+            }
+        }
+
+        readonly property real tagY: tip.y + 42 * (1 - climb)
+
+        Rectangle {
+            x: caught.tip.x
+            y: caught.tip.y
+            width: 1
+            height: Math.max(0, caught.tagY - caught.tip.y)
+            color: Theme.text
+            opacity: caught.fade
+        }
+        Rectangle {
+            x: caught.tip.x - 13
+            y: caught.tagY
+            width: 26
+            height: 26
+            color: Theme.surface
+            border.width: 1
+            border.color: Theme.accent
+            opacity: caught.fade
+
+            IconImage {
+                anchors.centerIn: parent
+                implicitSize: 16
+                source: overlay.fileIcon(caught.file)
+            }
+        }
+        // how many came, when several
+        Text {
+            visible: (caught.f?.count ?? 1) > 1
+            x: caught.tip.x + 18
+            y: caught.tagY + 6
+            opacity: caught.fade
+            textFormat: Text.PlainText
+            text: "+" + ((caught.f?.count ?? 1) - 1)
+            font.family: Theme.fontMono
+            font.pixelSize: 10
+            color: Theme.muted
+        }
+    }
+
+    // ------------------------------------------------------------------ nothing put away (or a word near the pointer)
 
     Rectangle {
         id: empty
@@ -579,7 +1028,7 @@ Item {
 
             anchors.centerIn: parent
             textFormat: Text.PlainText
-            text: "nothing put away"
+            text: empty.f?.text ?? "nothing put away"
             font.family: Theme.fontMono
             font.pixelSize: 10
             color: Theme.muted

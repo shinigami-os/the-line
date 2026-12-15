@@ -14,7 +14,11 @@ import Quickshell.Hyprland
 //         workspace holds it meanwhile). Anywhere else: the container opens and stays until a click.
 //   hold  the container opens at the pointer (Point): one line out of it for each window, aimed at the place that window
 //         goes back to. Flick toward one and let go.
+//   files dragged from any app, with the key pressed on the way, are caught by a thread that drops from the pointer;
+//         in the open container they hang on that thread, straight down (up near the bottom edge), newest first, five
+//         at a time (the wheel or the arrows for the others). Drag one off it into any app; Delete takes it off.
 // Kept until logout: the list is in $XDG_RUNTIME_DIR, and a restarted shell finds its windows again in the workspace.
+// Files are copied into $XDG_RUNTIME_DIR/the-line/sleeve (memory) up to 64 MB, kept as a link above that.
 // The overlays that draw all this are modules/desktop/SleeveOverlay.qml, one per screen; they play `flight` and call back.
 Singleton {
     id: root
@@ -22,16 +26,36 @@ Singleton {
     readonly property string workspace: "special:the-line-sleeve"
     readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line-sleeve.json"
 
-    // Put away, oldest first: { address (no 0x), cls, title, x, y, w, h, screen } (x, y on that screen, top-left).
+    // Put away, oldest first. A window: { address (no 0x), cls, title, x, y, w, h, screen } (x, y on that screen,
+    // top-left). A file: { kind: "file", id, name, path (in fileDir), source, bytes (-1 for a folder), link, gone, pending }.
     property var items: []
+    readonly property var windows: items.filter(it => it.kind !== "file")
+    readonly property var files: items.filter(it => it.kind === "file").reverse()   // newest first
+
+    readonly property string fileDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line/sleeve"
+    readonly property real copyLimit: 64 * 1024 * 1024
 
     // The container: the screen it is open on ("" when closed), how ("hold": letting go of the key picks; "tap": open
     // until a click), where it came out of the pointer (on that screen), its lines and the one picked so far.
     property string openScreen: ""
     property string mode: ""
     property point anchor: Qt.point(0, 0)
-    property var entries: []     // [{ index, x, y, a, rect }]: index in items, the tile's centre, its angle, where it lands
+    property var entries: []     // [{ item, x, y, a, rect }]: a window, its tile's centre, its angle, where it lands
     property int selected: -1    // in entries
+    // The files' thread: which way it hangs (1 down, -1 up), which side the names are on (1 right, -1 left), how far it
+    // is scrolled, and what is picked on it (the thread itself, or one file by its id).
+    property int threadDir: 1
+    property int threadSide: 1
+    property int offset: 0
+    property bool threadPicked: false
+    property string pickedFile: ""
+    readonly property bool threadLit: threadPicked || pickedFile !== ""
+    readonly property int maxShown: 5
+    readonly property int threadLead: 22
+    readonly property int threadStep: 34
+    // A file being dragged out of the thread: the overlay lets go of the pointer meanwhile, so the drop lands in the
+    // window under it.
+    property bool dragOut: false
 
     // A move being drawn: { id, kind: "away" | "back" | "empty", screen, item, rect, from, at }. The overlay of `screen`
     // plays it and calls hideNow / placeNow / landed.
@@ -42,7 +66,7 @@ Singleton {
     // container is held open: a mouse button held for it keeps the pointer's events with the window under it, so the
     // overlay's own hover can't be the only way to see a flick.
     property point pointer: Qt.point(0, 0)
-    readonly property bool following: (flight?.kind ?? "") === "away" || (openScreen !== "" && mode === "hold")
+    readonly property bool following: ["away", "caught"].includes(flight?.kind ?? "") || (openScreen !== "" && mode === "hold") || catchScreen !== ""
     onPointerChanged: {
         if (openScreen === "" || mode !== "hold")
             return;
@@ -56,12 +80,16 @@ Singleton {
     readonly property real spread: 0.55
     readonly property real cone: Math.PI / 2
     readonly property int tileTop: 10 + Theme.tileHeight + 16
+    // The thread's room, as angles from it: the names' side up to just below the horizontal, a little on the other side.
+    readonly property real roomFar: 1.51
+    readonly property real roomNear: 0.55
 
     // ------------------------------------------------------------------ the key
 
     property bool keyDown: false
     property bool held: false
     property bool used: false
+    property bool pendingTap: false
 
     function press() {
         if (keyDown)
@@ -69,12 +97,19 @@ Singleton {
         keyDown = true;
         held = false;
         used = false;
+        pendingTap = false;
         if (openScreen !== "") {
             close();
             used = true;
             return;
         }
+        if (catchScreen !== "") {
+            endCatch();
+            used = true;
+            return;
+        }
         holdTimer.restart();
+        probe();
     }
 
     function release() {
@@ -88,12 +123,308 @@ Singleton {
             if (openScreen !== "" && mode === "hold") {
                 if (selected >= 0)
                     pick(selected);
+                else if (threadLit)
+                    mode = "tap";   // the thread stays: files are dragged off it at leisure
                 else
                     close();
             }
             return;
         }
-        tap();
+        // a drag may still show up under the pointer: the tap waits for the end of that look
+        if (probeScreen !== "")
+            pendingTap = true;
+        else
+            tap();
+    }
+
+    // ------------------------------------------------------------------ catching a file
+
+    // Is a file being dragged? Only the surface under a drag hears of it: as the key goes down, the line's surface of
+    // the pointer's screen takes the pointer, and Hyprland is made to look again (the pointer "moved" where it is). A
+    // drag there shows up within a frame or two (dragEntered); without one, the key goes on as a tap or a hold.
+    property string probeScreen: ""
+    property string catchScreen: ""   // the screen a file is being caught on ("" when not catching)
+
+    function probe() {
+        HyprIpc.json("j/cursorpos", p => {
+            if (!p || !root.keyDown && !root.pendingTap)
+                return;
+            root.pointer = Qt.point(p.x, p.y);
+            root.probeScreen = root.screenAt(p.x, p.y);
+            probeNudge.restart();
+            probeEnd.restart();
+        });
+    }
+
+    Timer {
+        id: probeNudge
+        interval: 32   // the new input region on screen first
+        onTriggered: root.lua("local c = hl.get_cursor_pos() if c then hl.dispatch(hl.dsp.cursor.move({ x = c.x, y = c.y })) end")
+    }
+    Timer {
+        id: probeEnd
+        interval: 110
+        onTriggered: {
+            root.probeScreen = "";
+            if (root.pendingTap) {
+                root.pendingTap = false;
+                root.tap();
+            }
+        }
+    }
+
+    // A drag came over a line's surface (any screen while catching, the probed one while the key is down).
+    function dragEntered(screen, hasUrls) {
+        if (dragOut)
+            return false;
+        if (catchScreen !== "") {
+            catchLeave.stop();
+            catchScreen = screen;
+            return true;
+        }
+        if (probeScreen !== screen)
+            return false;
+        probeEnd.stop();
+        probeScreen = "";
+        holdTimer.stop();
+        pendingTap = false;
+        used = true;
+        if (!hasUrls) {
+            fly({ kind: "empty", screen: screen, at: local(screen), text: "only files" });
+            return false;
+        }
+        close();
+        catchScreen = screen;
+        return true;
+    }
+
+    // The drag left the screens (dropped elsewhere is impossible while catching: every screen takes the pointer; it was
+    // cancelled, or went over a screen without the line).
+    function dragLeft(screen) {
+        if (catchScreen === screen)
+            catchLeave.restart();
+    }
+
+    Timer {
+        id: catchLeave
+        interval: 400
+        onTriggered: root.endCatch()
+    }
+
+    function endCatch() {
+        catchLeave.stop();
+        catchScreen = "";
+    }
+
+    // The file (or files) let go over the line: each is kept, and the first climbs the thread into the pointer.
+    function dropped(screen, urls) {
+        const paths = [];
+        for (const u of urls) {
+            const s = String(u);
+            if (!s.startsWith("file:"))
+                continue;
+            // file:///a/b, or file://host/a/b
+            let path = s.replace(/^file:\/\/[^/]*/, "");
+            try {
+                path = decodeURIComponent(path);
+            } catch (e) {}
+            if (path.startsWith("/") && !paths.includes(path))
+                paths.push(path);
+        }
+        const at = local(screen);
+        endCatch();
+        if (paths.length === 0) {
+            fly({ kind: "empty", screen: screen, at: at, text: "only files" });
+            return;
+        }
+        const fresh = paths.filter(p => !files.some(f => f.source === p));
+        if (fresh.length === 0) {
+            fly({ kind: "empty", screen: screen, at: at, text: "already in the sleeve" });
+            return;
+        }
+        keep(fresh);
+        fly({ kind: "caught", screen: screen, at: at, name: fresh[0].replace(/^.*\//, ""), count: fresh.length });
+    }
+
+    function local(screen) {
+        const g = screenGeo(screen);
+        return g ? Qt.point(pointer.x - g.x, pointer.y - g.y) : Qt.point(0, 0);
+    }
+
+    // ------------------------------------------------------------------ files on the thread
+
+    property int fileCount: 0
+
+    // Copies (up to 64 MB, and only while one takes at most a quarter of the folder's free space) or links, one folder
+    // per file so two files of the same name can be kept. The script answers "<id> copy|link|fail <bytes>" per file.
+    readonly property string keepScript: "limit=$1; base=$2; shift 2\n"
+        + "mkdir -p \"$base\" && chmod 700 \"$base\" || exit 1\n"
+        + "while [ $# -ge 2 ]; do\n"
+        + "  id=$1; src=$2; shift 2; dir=\"$base/$id\"; name=$(basename \"$src\")\n"
+        + "  mkdir -p \"$dir\" || { echo \"$id fail 0\"; continue; }\n"
+        + "  if [ -d \"$src\" ]; then ln -s \"$src\" \"$dir/$name\" && echo \"$id link -1\" || echo \"$id fail 0\"; continue; fi\n"
+        + "  size=$(stat -Lc %s \"$src\" 2>/dev/null) || { echo \"$id fail 0\"; continue; }\n"
+        + "  free=$(df -Pk \"$base\" | awk 'NR==2 { print $4 }')\n"
+        + "  if [ \"$size\" -le \"$limit\" ] && [ $((size / 1024 * 4)) -le \"${free:-0}\" ] && cp \"$src\" \"$dir/$name\" 2>/dev/null; then\n"
+        + "    echo \"$id copy $size\"\n"
+        + "  else\n"
+        + "    rm -f \"$dir/$name\"; ln -s \"$src\" \"$dir/$name\" && echo \"$id link $size\" || echo \"$id fail 0\"\n"
+        + "  fi\n"
+        + "done\n"
+
+    function keep(paths) {
+        const args = [];
+        const added = [];
+        for (const src of paths) {
+            fileCount++;
+            const id = Date.now().toString(36) + fileCount;
+            const name = src.replace(/\/+$/, "").replace(/^.*\//, "");
+            added.push({ kind: "file", id: id, name: name, path: fileDir + "/" + id + "/" + name, source: src, bytes: 0, link: false, gone: false, pending: true });
+            args.push(id, src);
+        }
+        items = items.concat(added);
+        offset = 0;
+        save();
+        const proc = keeper.createObject(root, { command: ["sh", "-c", keepScript, "sh", String(copyLimit), fileDir].concat(args) });
+        proc.running = true;
+    }
+
+    // One answer of the script: the file is kept (copied or linked), or could not be read and leaves the thread.
+    function kept(line) {
+        const [id, how, size] = line.trim().split(" ");
+        const it = items.find(x => x.kind === "file" && x.id === id);
+        if (!it)
+            return;
+        if (how === "fail") {
+            items = items.filter(x => x !== it);
+        } else {
+            items = items.map(x => x !== it ? x : Object.assign({}, x, { link: how === "link", bytes: Number(size), pending: false }));
+        }
+        save();
+    }
+
+    Component {
+        id: keeper
+
+        Process {
+            id: keepProc
+
+            stdout: SplitParser {
+                onRead: line => root.kept(line)
+            }
+            onExited: Qt.callLater(() => keepProc.destroy())
+        }
+    }
+
+    function removeFile(id) {
+        const it = items.find(x => x.kind === "file" && x.id === id);
+        if (!it)
+            return;
+        items = items.filter(x => x !== it);
+        if (pickedFile === id) {
+            pickedFile = "";
+            threadPicked = files.length > 0;
+        }
+        offset = Math.max(0, Math.min(offset, files.length - maxShown));
+        save();
+        const dir = fileDir + "/" + id;
+        if (id !== "" && !id.includes("/"))
+            Quickshell.execDetached(["rm", "-rf", "--", dir]);
+        if (items.length === 0)
+            close();
+    }
+
+    // At each opening: a link whose file was moved or deleted is "gone"; a copy that vanished leaves the thread.
+    function checkFiles() {
+        const list = files;
+        if (list.length === 0)
+            return;
+        const proc = checker.createObject(root, {
+            command: ["sh", "-c", "for f; do [ -e \"$f\" ] && echo 1 || echo 0; done", "sh"].concat(list.map(f => f.path)),
+            paths: list.map(f => f.path)
+        });
+        proc.running = true;
+    }
+
+    function checked(paths, answers) {
+        let changed = false;
+        const next = [];
+        for (const it of items) {
+            const i = it.kind === "file" ? paths.indexOf(it.path) : -1;
+            if (i < 0 || answers[i] === undefined || it.pending) {
+                next.push(it);
+                continue;
+            }
+            const there = answers[i] === "1";
+            if (!there && !it.link) {
+                changed = true;
+                continue;
+            }
+            if (it.gone !== !there) {
+                changed = true;
+                next.push(Object.assign({}, it, { gone: !there }));
+            } else {
+                next.push(it);
+            }
+        }
+        if (changed) {
+            items = next;
+            save();
+        }
+    }
+
+    Component {
+        id: checker
+
+        Process {
+            id: proc
+
+            property var paths: []
+            property string answers: ""
+
+            stdout: SplitParser {
+                onRead: line => proc.answers += line.trim()
+            }
+            onExited: {
+                root.checked(paths, answers.split(""));
+                Qt.callLater(() => proc.destroy());
+            }
+        }
+    }
+
+    // The address of a file for a drag: the copy, or for a link the file itself.
+    function urlOf(it) {
+        const path = it.link ? it.source : it.path;
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    function pickFile(id) {
+        if (openScreen === "")
+            return;
+        pickedFile = id;
+        threadPicked = false;
+        selected = -1;
+    }
+
+    // The wheel or the arrows: the next files come down the thread, the first ones go back into the pointer.
+    function scroll(step) {
+        const n = files.length;
+        if (n <= maxShown)
+            return;
+        const next = Math.max(0, Math.min(n - maxShown, offset + step));
+        if (next === offset)
+            return;
+        offset = next;
+        const i = files.findIndex(f => f.id === pickedFile);
+        if (pickedFile !== "" && (i < offset || i >= offset + maxShown)) {
+            pickedFile = "";
+            threadPicked = true;
+        }
+    }
+
+    function startDragOut() {
+        mode = "tap";
+        dragOut = true;
     }
 
     Timer {
@@ -154,39 +485,85 @@ Singleton {
         return x > Math.PI ? 2 * Math.PI - x : x;
     }
 
-    // One line per window, from p toward the centre of the place it goes back to. Lines closer than `spread` are pushed
-    // apart, as little as needed. A place right under the pointer has no direction: it takes the one from the screen's
-    // centre.
+    function wrapA(a) {
+        while (a <= -Math.PI)
+            a += 2 * Math.PI;
+        while (a > Math.PI)
+            a -= 2 * Math.PI;
+        return a;
+    }
+
+    // One line per window, from p toward the centre of the place it goes back to. A place right under the pointer has no
+    // direction: it takes the one from the screen's centre.
+    // Without files, lines closer than `spread` are pushed apart, as little as needed. With files, the thread hangs
+    // straight down (up near the bottom edge) and keeps its room: its line, and on one side the files' names, a whole
+    // quarter up to the horizontal. The names go on the side that bends the windows' lines least (not off the screen);
+    // a line that would point into the room gives way to its edge, every other one points straight at its window.
     function layout(g, p) {
-        const slots = items.map((it, i) => {
+        const raw = windows.map(it => {
             const r = target(it, g);
             const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
             let a = Math.atan2(cy - p.y, cx - p.x);
             if (Math.hypot(cx - p.x, cy - p.y) < 40)
                 a = Math.atan2(cy - g.h / 2, (cx - g.w / 2) || 1);
-            return { index: i, a: a, rect: r };
+            return { item: it, a: a, rect: r };
         });
-        if (slots.length > 1) {
-            for (let pass = 0; pass < 30; pass++) {
-                slots.sort((x, y) => x.a - y.a);
-                for (let i = 0; i < slots.length; i++) {
-                    const s1 = slots[i], s2 = slots[(i + 1) % slots.length];
-                    let gap = s2.a - s1.a;
-                    if (i === slots.length - 1)
-                        gap += 2 * Math.PI;
-                    if (gap < spread) {
-                        const push = (spread - gap) / 2;
-                        s1.a -= push;
-                        s2.a += push;
+        const tip = s => ({
+            item: s.item, a: s.a, rect: s.rect,
+            x: Math.max(22, Math.min(g.w - 22, p.x + Math.cos(s.a) * reach)),
+            y: Math.max(tileTop, Math.min(g.h - 22, p.y + Math.sin(s.a) * reach))
+        });
+        if (files.length === 0) {
+            const slots = raw.map(r => Object.assign({}, r));
+            if (slots.length > 1) {
+                for (let pass = 0; pass < 30; pass++) {
+                    slots.sort((x, y) => x.a - y.a);
+                    for (let i = 0; i < slots.length; i++) {
+                        const s1 = slots[i], s2 = slots[(i + 1) % slots.length];
+                        let gap = s2.a - s1.a;
+                        if (i === slots.length - 1)
+                            gap += 2 * Math.PI;
+                        if (gap < spread) {
+                            const push = (spread - gap) / 2;
+                            s1.a -= push;
+                            s2.a += push;
+                        }
                     }
                 }
             }
+            return { entries: slots.map(tip), dir: 1, side: 1 };
         }
-        return slots.map(s => ({
-            index: s.index, a: s.a, rect: s.rect,
-            x: Math.max(22, Math.min(g.w - 22, p.x + Math.cos(s.a) * reach)),
-            y: Math.max(tileTop, Math.min(g.h - 22, p.y + Math.sin(s.a) * reach))
-        }));
+        const dir = p.y + threadLead + maxShown * threadStep + 44 > g.h - 6 ? -1 : 1;
+        const down = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        // t: the angle from the thread, positive toward the names' side
+        const tOf = (a, side) => wrapA(-dir * side * (a - down));
+        const inRoom = t => t > -roomNear && t < roomFar;
+        // around the circle from the names' edge, over the far side, to the other edge
+        const lo = roomFar, hi = 2 * Math.PI - roomNear;
+        const pack = side => {
+            const slots = raw.map(r => {
+                const t = tOf(r.a, side), u0 = t < 0 ? t + 2 * Math.PI : t;
+                const u = inRoom(t) ? (t > (roomFar - roomNear) / 2 ? lo : hi) : u0;
+                return { item: r.item, rect: r.rect, u: u, u0: u0 };
+            }).sort((x, y) => x.u - y.u);
+            for (let pass = 0; pass < 30; pass++) {
+                for (let i = 0; i + 1 < slots.length; i++) {
+                    const gap = slots[i + 1].u - slots[i].u;
+                    if (gap < spread) {
+                        slots[i].u -= (spread - gap) / 2;
+                        slots[i + 1].u += (spread - gap) / 2;
+                    }
+                }
+                for (const s of slots)
+                    s.u = Math.max(lo, Math.min(hi, s.u));
+            }
+            return { slots: slots, bent: slots.reduce((n, s) => n + angDiff(s.u, s.u0), 0) };
+        };
+        const forced = p.x > g.w - 300 ? -1 : p.x < 300 ? 1 : 0;
+        const right = pack(1), left = pack(-1);
+        const side = forced || (left.bent < right.bent - 0.01 ? -1 : 1);
+        const slots = (side > 0 ? right : left).slots;
+        return { entries: slots.map(s => tip({ item: s.item, rect: s.rect, a: down - dir * side * s.u })), dir: dir, side: side };
     }
 
     // ------------------------------------------------------------------ the container
@@ -209,11 +586,18 @@ Singleton {
                 return;
             }
             UiState.close();
+            const l = root.layout(g, at);
             root.anchor = at;
-            root.entries = root.layout(g, at);
+            root.entries = l.entries;
+            root.threadDir = l.dir;
+            root.threadSide = l.side;
+            root.offset = 0;
             root.selected = -1;
+            root.threadPicked = false;
+            root.pickedFile = "";
             root.mode = how;
             root.openScreen = g.name;
+            root.checkFiles();
         });
     }
 
@@ -221,6 +605,8 @@ Singleton {
         openScreen = "";
         mode = "";
         selected = -1;
+        threadPicked = false;
+        pickedFile = "";
     }
 
     // The pointer moved over the open container (on its screen). Past a few pixels from where it came out, the line
@@ -234,6 +620,8 @@ Singleton {
         const over = entries.findIndex(e => Math.abs(x - e.x) <= 17 && Math.abs(y - e.y) <= 17);
         if (over >= 0) {
             selected = over;
+            threadPicked = false;
+            pickedFile = "";
             return;
         }
         if (Math.hypot(dx, dy) < 14)
@@ -247,7 +635,26 @@ Singleton {
                 best = i;
             }
         });
-        selected = bd <= cone ? best : -1;
+        // the thread is one more direction (-2 below)
+        if (files.length > 0) {
+            const d = angDiff(a, threadDir > 0 ? Math.PI / 2 : -Math.PI / 2);
+            if (d < bd) {
+                bd = d;
+                best = -2;
+            }
+        }
+        if (bd > cone) {
+            selected = -1;
+            threadPicked = false;
+        } else if (best === -2) {
+            selected = -1;
+            if (pickedFile === "")
+                threadPicked = true;   // already on one of its files: that one stays
+        } else {
+            selected = best;
+            threadPicked = false;
+            pickedFile = "";
+        }
     }
 
     // A click on the open container: a tile brings its window back, anywhere else closes it.
@@ -259,12 +666,25 @@ Singleton {
             close();
     }
 
-    // Arrows step through the lines, Enter picks, Esc closes.
+    // Up and down move along the thread (when it holds more than it shows), Delete takes the picked file off it; the
+    // other arrows and Tab step through the windows' lines, Enter picks, Esc closes.
     function key(event) {
+        const k = event.key;
+        if (k === Qt.Key_Escape) {
+            close();
+            return true;
+        }
+        if ((k === Qt.Key_Delete || k === Qt.Key_Backspace) && pickedFile !== "") {
+            removeFile(pickedFile);
+            return true;
+        }
+        if ((k === Qt.Key_Up || k === Qt.Key_Down) && files.length > maxShown) {
+            scroll((k === Qt.Key_Down) === (threadDir > 0) ? 1 : -1);
+            return true;
+        }
         const n = entries.length;
         if (n === 0)
             return false;
-        const k = event.key;
         if (k === Qt.Key_Right || k === Qt.Key_Down || k === Qt.Key_Tab) {
             selected = (selected + 1) % n;
             return true;
@@ -275,10 +695,6 @@ Singleton {
         }
         if ((k === Qt.Key_Return || k === Qt.Key_Enter) && selected >= 0) {
             pick(selected);
-            return true;
-        }
-        if (k === Qt.Key_Escape) {
-            close();
             return true;
         }
         return false;
@@ -320,7 +736,7 @@ Singleton {
         const e = entries[i];
         if (!e || flight)
             return;
-        const it = items[e.index];
+        const it = windows.find(w => w.address === e.item.address);
         const g = screenGeo(openScreen);
         close();
         if (!it || !g)
@@ -476,7 +892,9 @@ Singleton {
                     kept.push({ address: addr, cls: c.class ?? "", title: c.title ?? "", x: c.at[0] - g.x, y: c.at[1] - g.y, w: c.size[0], h: c.size[1], screen: g.name });
             }
             kept.sort((a, b) => saved.findIndex(s => s.address === a.address) - saved.findIndex(s => s.address === b.address));
-            root.items = kept;
+            // files stay as they were (checked at the next opening); one still being copied when the shell stopped is
+            // checked then too
+            root.items = kept.concat(saved.filter(it => it.kind === "file").map(it => Object.assign({}, it, { pending: false })));
             root.save();
         });
     }
@@ -503,7 +921,7 @@ Singleton {
             } else if (event.name === "openwindow") {
                 root.windowOpened(event.data.split(",")[0]);
             } else if (event.name === "closewindow") {
-                if (root.items.some(it => it.address === event.data)) {
+                if (root.windows.some(it => it.address === event.data)) {
                     root.items = root.items.filter(it => it.address !== event.data);
                     root.save();
                     if (root.openScreen !== "")
@@ -511,7 +929,7 @@ Singleton {
                 }
             } else if (event.name === "movewindowv2") {
                 const [addr, , name] = event.data.split(",");
-                if (name !== root.workspace && root.items.some(it => it.address === addr)) {
+                if (name !== root.workspace && root.windows.some(it => it.address === addr)) {
                     root.items = root.items.filter(it => it.address !== addr);
                     root.save();
                 }

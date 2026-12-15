@@ -31,6 +31,9 @@ Scope {
     // Sleeve (services/Sleeve.qml): its container open here, or a window going into it or coming back on this screen.
     readonly property bool sleeveHere: Sleeve.openScreen === screenName
     readonly property bool sleeveMoving: (Sleeve.flight?.screen ?? "") === screenName
+    // It takes the pointer: open here (not while a file is dragged out of it: the drop must reach the window below), a
+    // key press looking for a drag on this screen, or a file being caught (every screen, so it can be dropped anywhere).
+    readonly property bool sleeveInput: (sleeveHere && !Sleeve.dragOut) || Sleeve.probeScreen === screenName || Sleeve.catchScreen !== ""
     // This screen's surface wants the keyboard (a panel or a dialog open here, the story, or Sleeve opened by a tap:
     // held open, the key's own release closes it).
     readonly property bool keysHere: panelHere || dialogHere || storyScreen || (sleeveHere && Sleeve.mode === "tap")
@@ -239,7 +242,7 @@ Scope {
     // a peek, a pulse or a gauge (these start a moment late meanwhile, see LineState.lead), a dialog, a flash, keep awake
     // (an idle inhibitor needs a surface), the story, the lock.
     readonly property bool needed: stage < 3 || target < 3 || peek || lineEvent || keysHere || storyHere || overlayInput || overlayKeys
-        || sleeveHere || sleeveMoving
+        || sleeveHere || sleeveMoving || sleeveInput
         || Power.keepAwake || LineState.flashOn || LineState.alertName !== ""
 
     PanelWindow {
@@ -296,7 +299,7 @@ Scope {
         // Input only where something is: the tiles, or the whole surface while a panel is open on any screen
         // (so a click outside closes it without reaching the window below). While peeking or visualising, the
         // tiles' whole band (to know when the pointer leaves it).
-        mask: root.panelAnywhere || root.dialogHere || root.storyHere || root.overlayInput || root.sleeveHere ? fullMask
+        mask: root.panelAnywhere || root.dialogHere || root.storyHere || root.overlayInput || root.sleeveInput ? fullMask
             : root.edgePeek || (Visualiser.on && !root.fullscreen) ? bandMask
             : root.stage > 0 ? noMask : tilesMask
         // A new input region reaches Hyprland with the next frame: on a still screen there may be none for a long
