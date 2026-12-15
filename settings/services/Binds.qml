@@ -69,8 +69,15 @@ Singleton {
         const out = parts.map(m => m === "SUPER" ? "Super" : m === "CTRL" ? "Ctrl" : m === "ALT" ? "Alt" : "Shift")
             .filter(m => !(key === "Super_L" && m === "Super"));
         const code = key.match(/^code:(\d+)$/);
-        out.push(code ? (codeNames[Number(code[1])] ?? "key " + code[1]) : keyNames[key] ?? (key.length === 1 ? key.toUpperCase() : key));
+        const button = key.match(/^mouse:(\d+)$/);
+        out.push(code ? (codeNames[Number(code[1])] ?? "key " + code[1])
+            : keyNames[key] ?? (button ? buttonName(Number(button[1])) : key.length === 1 ? key.toUpperCase() : key));
         return out;
+    }
+
+    // Hyprland names a mouse button by its Linux code: 272 left, 273 right, 274 middle, 275 and 276 the side buttons.
+    function buttonName(code) {
+        return ({ 274: "Middle button", 275: "Back button", 276: "Forward button" })[code] ?? "Mouse button " + (code - 271);
     }
 
     // ------------------------------------------------------------------ pressing a new shortcut
@@ -123,7 +130,12 @@ Singleton {
         const parts = combo.split("+");
         const key = parts[parts.length - 1];
         const bare = parts.length === 1 || (parts.length === 2 && parts[0] === "SHIFT");
-        if (bare && !/^(F\d+|Print|Pause|Insert)$/.test(key))
+        // the side buttons and the extra ones can be used alone (they lose going back and forward in apps); the
+        // middle button can't, it pastes and opens tabs
+        const sideButton = /^mouse:(27[5-9]|2[89]\d)$/.test(key);
+        if (bare && key === "mouse:274")
+            return "Hold Super, Ctrl or Alt with it: alone, it would stop the middle click";
+        if (bare && !sideButton && !/^(F\d+|Print|Pause|Insert)$/.test(key))
             return "Hold Super, Ctrl or Alt with it: alone, it would stop typing that key";
         if (/^(SUPER\+)?Super_L$/.test(combo))
             return "Super alone opens the launcher";
@@ -152,6 +164,26 @@ Singleton {
             heldCaps = held(event);
             return "";
         }
+        const why = refuse(combo, except);
+        heldCaps = [];
+        if (why !== "") {
+            error = why;
+            return "";
+        }
+        stopCapture();
+        return combo;
+    }
+
+    // A mouse button pressed while capturing (the middle one, the side ones and any extra one): its combo, or "" when
+    // refused (`error` says why).
+    function pressButton(button, modifiers, except) {
+        const parts = [];
+        if (modifiers & Qt.MetaModifier) parts.push("SUPER");
+        if (modifiers & Qt.ControlModifier) parts.push("CTRL");
+        if (modifiers & Qt.AltModifier) parts.push("ALT");
+        if (modifiers & Qt.ShiftModifier) parts.push("SHIFT");
+        // Qt's buttons are bits from the left one up, Hyprland's names the Linux codes from 272 up
+        const combo = parts.concat(["mouse:" + (272 + Math.round(Math.log2(button)))]).join("+");
         const why = refuse(combo, except);
         heldCaps = [];
         if (why !== "") {
@@ -214,7 +246,8 @@ Singleton {
         const rows = [];
         for (const b of binds) {
             const m = b.desc.match(/^([^:]+):\s*(.*)$/);
-            if (!m || b.mouse || /code:|mouse/.test(b.combo) || b.combo.endsWith("Super_L"))
+            // (not the workspace numbers, the drags and the scroll; a key moved to a mouse button stays)
+            if (!m || b.mouse || /code:|mouse_up|mouse_down/.test(b.combo) || b.combo.endsWith("Super_L"))
                 continue;
             const original = back[b.combo] ?? b.combo;
             rows.push({ group: m[1], text: m[2].charAt(0).toUpperCase() + m[2].slice(1), desc: b.desc, combo: b.combo, original: original, moved: original !== b.combo, off: false });

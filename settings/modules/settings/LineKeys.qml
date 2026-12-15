@@ -5,8 +5,9 @@ import TheLine.Ui
 import qs.services
 
 // Settings > Shortcuts > The Line's keys: every key of the session that can move (the workspace numbers, the mouse
-// and the scroll stay), by group. Enter (or a click) listens for the new keys; Delete turns it off; R puts back
-// The Line's own key. A key already used elsewhere is refused, saying by what.
+// drags and the scroll stay), by group. Enter (or a click) listens for the new keys, or a mouse button (middle, side,
+// extra) pressed over the list; Delete turns it off; R puts back The Line's own key. A key already used elsewhere is
+// refused, saying by what.
 Item {
     id: list
 
@@ -39,6 +40,15 @@ Item {
         if (listening !== "") {
             listening = "";
             Binds.stopCapture();
+        }
+    }
+
+    function button(mouse) {
+        const row = rows.find(r => r.original === listening);
+        const combo = Binds.pressButton(mouse.button, mouse.modifiers, row?.desc ?? "");
+        if (combo !== "") {
+            Binds.move(row.original, combo, row.desc);
+            listening = "";
         }
     }
 
@@ -78,6 +88,16 @@ Item {
             return true;
         }
         return false;
+    }
+
+    // While listening: the buttons a shortcut can use (left and right still click through).
+    MouseArea {
+        anchors.fill: parent
+        z: 1
+        enabled: list.listening !== ""
+        acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.ExtraButton3 | Qt.ExtraButton4
+            | Qt.ExtraButton5 | Qt.ExtraButton6 | Qt.ExtraButton7 | Qt.ExtraButton8
+        onPressed: mouse => list.button(mouse)
     }
 
     Column {
@@ -135,7 +155,7 @@ Item {
                             visible: entry.listeningHere
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText
-                            text: Binds.error !== "" ? Binds.error : "press the new keys · Esc cancels"
+                            text: Binds.error !== "" ? Binds.error : "press the new keys or a mouse button · Esc cancels"
                             font.family: Theme.fontMono
                             font.pixelSize: 10
                             color: Binds.error !== "" ? Theme.error : Theme.accent
