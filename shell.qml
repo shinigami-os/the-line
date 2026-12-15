@@ -335,6 +335,14 @@ ShellRoot {
         description: "Emoji picker"
         onPressed: root.toggleDialog("emojiScreen")
     }
+    // The stash (services/Stash.qml): a tap puts the floating window away, a hold opens the container. Both the press and
+    // the release come here (Hyprland sends a global bind's release too, whatever key or mouse button it is on).
+    Shortcut {
+        name: "stash"
+        description: "Put a floating window away; hold to bring one back"
+        onPressed: Stash.press()
+        onReleased: Stash.release()
+    }
     Shortcut {
         name: "notifications"
         description: "Open notifications and calendar"
@@ -349,6 +357,44 @@ ShellRoot {
         name: "performance"
         description: "Open the performance dashboard"
         onPressed: root.toggleFocused("tp")
+    }
+
+    // qs -p <path> ipc call stash <function> ...: the key without the key (tests, scripts).
+    IpcHandler {
+        target: "stash"
+
+        function press(): void {
+            Stash.press();
+        }
+
+        function release(): void {
+            Stash.release();
+        }
+
+        // A tap: the focused floating window away, or the container until a click.
+        function tap(): void {
+            Stash.press();
+            Stash.release();
+        }
+
+        function close(): void {
+            Stash.close();
+        }
+
+        function list(): string {
+            return JSON.stringify(Stash.items);
+        }
+
+        // The open container as it is drawn: where it came out, its lines, the pick.
+        function state(): string {
+            return JSON.stringify({ screen: Stash.openScreen, mode: Stash.mode, anchor: [Stash.anchor.x, Stash.anchor.y], selected: Stash.selected,
+                entries: Stash.entries.map(e => ({ index: e.index, x: Math.round(e.x), y: Math.round(e.y), rect: e.rect })), flight: Stash.flight?.kind ?? "" });
+        }
+
+        // The pointer over the open container at x, y (on its screen): what a flick picks.
+        function flick(x: real, y: real): void {
+            Stash.pointerAt(x, y);
+        }
     }
 
     // qs -p <path> ipc call line <function> ...

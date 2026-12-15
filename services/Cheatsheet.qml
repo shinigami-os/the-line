@@ -68,6 +68,10 @@ Singleton {
         }
         if (keyNames[key] !== undefined)
             return keyNames[key];
+        // a mouse button bound like a key (Settings > Shortcuts)
+        const button = key.match(/^mouse:(\d+)$/);
+        if (button)
+            return ({ 274: "Middle button", 275: "Back button", 276: "Forward button" })[button[1]] ?? "Mouse button " + (Number(button[1]) - 271);
         return key.length === 1 ? key.toUpperCase() : key;
     }
 

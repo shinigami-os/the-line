@@ -401,6 +401,10 @@ bind("SUPER+F", hl.dsp.window.fullscreen(), { desc = "Windows: Fullscreen" })
 bind("SUPER+ALT+Space", hl.dsp.exec_cmd(LINE .. "toggleFloat"), { desc = "Windows: Float / tile (floated apps are remembered)" })
 bind("SUPER+SHIFT+Space", hl.dsp.window.center(), { desc = "Windows: Centre a floating window" })
 bind("SUPER+Y", hl.dsp.layout("togglesplit"), { desc = "Windows: Toggle split" })
+-- The stash (the shell's services/Stash.qml): a tap puts the focused floating window away (it keeps running, out of
+-- sight), a hold opens the container at the pointer: flick toward the window's old place and let go. The shell gets the
+-- release as well as the press, so it works on any key or mouse button (Settings > Shortcuts).
+bind("SUPER+S", hl.dsp.global("the-line:stash"), { desc = "Windows: Put a floating window away (hold: bring one back)" })
 -- SUPER+SHIFT+arrow: a tiled window moves in the layout (past the edge of a screen, to the next screen);
 -- a floating one goes straight to the screen that way, at the same place on it.
 local function move_window(dir)

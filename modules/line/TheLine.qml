@@ -28,8 +28,12 @@ Scope {
     // itself is told (Welcome).
     readonly property bool storyHere: Welcome.active && (Welcome.scope === "all" || Welcome.screen === screenName)
     readonly property bool storyScreen: Welcome.active && Welcome.screen === screenName
-    // This screen's surface wants the keyboard (a panel or a dialog open here, or the story).
-    readonly property bool keysHere: panelHere || dialogHere || storyScreen
+    // The stash (services/Stash.qml): its container open here, or a window going into it or coming back on this screen.
+    readonly property bool stashHere: Stash.openScreen === screenName
+    readonly property bool stashMoving: (Stash.flight?.screen ?? "") === screenName
+    // This screen's surface wants the keyboard (a panel or a dialog open here, the story, or the stash opened by a tap:
+    // held open, the key's own release closes it).
+    readonly property bool keysHere: panelHere || dialogHere || storyScreen || (stashHere && Stash.mode === "tap")
     // An add-on's overlay here (Rinne's editor) takes every click of the screen, or the keyboard too (through the shell's
     // one grab over all such screens, not this screen's own).
     readonly property bool overlayInput: {
@@ -235,6 +239,7 @@ Scope {
     // a peek, a pulse or a gauge (these start a moment late meanwhile, see LineState.lead), a dialog, a flash, keep awake
     // (an idle inhibitor needs a surface), the story, the lock.
     readonly property bool needed: stage < 3 || target < 3 || peek || lineEvent || keysHere || storyHere || overlayInput || overlayKeys
+        || stashHere || stashMoving
         || Power.keepAwake || LineState.flashOn || LineState.alertName !== ""
 
     PanelWindow {
@@ -268,7 +273,9 @@ Scope {
             windows: [win]
             active: root.keysHere && !root.storyHere && !regrab.running
             onCleared: {
-                if (root.panelHere)
+                if (root.stashHere)
+                    Stash.close();
+                else if (root.panelHere)
                     UiState.close();
                 else if (Polkit.active && Polkit.screen === root.screenName)
                     regrab.start();
@@ -289,7 +296,7 @@ Scope {
         // Input only where something is: the tiles, or the whole surface while a panel is open on any screen
         // (so a click outside closes it without reaching the window below). While peeking or visualising, the
         // tiles' whole band (to know when the pointer leaves it).
-        mask: root.panelAnywhere || root.dialogHere || root.storyHere || root.overlayInput ? fullMask
+        mask: root.panelAnywhere || root.dialogHere || root.storyHere || root.overlayInput || root.stashHere ? fullMask
             : root.edgePeek || (Visualiser.on && !root.fullscreen) ? bandMask
             : root.stage > 0 ? noMask : tilesMask
         // A new input region reaches Hyprland with the next frame: on a still screen there may be none for a long
@@ -341,6 +348,8 @@ Scope {
             Keys.onEscapePressed: event => {
                 if (root.storyHere)
                     Welcome.key(event);
+                else if (root.stashHere)
+                    Stash.close();
                 else
                     UiState.close();
             }
@@ -350,6 +359,10 @@ Scope {
                 if (root.storyHere) {
                     Welcome.key(event);
                     event.accepted = true;
+                    return;
+                }
+                if (root.stashHere) {
+                    event.accepted = Stash.key(event);
                     return;
                 }
                 if (!root.panelHere && UiState.openPanel === "tl" && event.text !== "" && event.text.charCodeAt(0) >= 32)
@@ -475,6 +488,11 @@ Scope {
                 }
             }
 
+
+            StashOverlay {
+                anchors.fill: parent
+                screen: root.modelData
+            }
 
             CheatSheet {
                 anchors.fill: parent
