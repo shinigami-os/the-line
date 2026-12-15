@@ -23,6 +23,7 @@ Singleton {
     readonly property string primaryScreen: adapter.primaryScreen !== "" ? adapter.primaryScreen : (Quickshell.screens[0]?.name ?? "")
     readonly property bool workspaceIcons: adapter.workspaceIcons
     readonly property bool kiraVoice: adapter.kiraVoice
+    readonly property bool stashAuto: adapter.stashAuto
     readonly property bool clockSeconds: adapter.clockSeconds
     readonly property real levelStep: adapter.levelStep
     readonly property int clipboardMax: adapter.clipboardMax
@@ -328,6 +329,7 @@ Singleton {
             property bool clock12h: false                  // 1:49 pm instead of 13:49
             property bool kiraVoice: true                  // Kira's quotes on an empty workspace, and her one-off lines
             property bool workspaceScrollInverted: false   // SUPER+scroll: scroll down for the next workspace
+            property bool stashAuto: true                  // a floating window that opens a tiled one is put away by itself
             property string wallpaper: root.shellRoot + "/assets/wallpapers/default.png"   // The Line's own; "" = leave it to another tool
             property var wallpapers: ({})                   // { "DP-2": path }: a screen's own, over `wallpaper`
             property var wallpaperPrevious: ({})            // { screen or "": picture } before an add-on's wallpaper

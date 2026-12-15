@@ -294,7 +294,9 @@ Singleton {
         return f.id;
     }
 
-    function putAway(win) {
+    // keepFocus: the keyboard stays where it is (a window that just opened has it), instead of going to the window under
+    // the pointer.
+    function putAway(win, keepFocus) {
         const addr = String(win.address).replace(/^0x/, "");
         if (items.some(it => it.address === addr))
             return;
@@ -310,7 +312,7 @@ Singleton {
         HyprIpc.json("j/cursorpos", p => {
             if (p)
                 root.pointer = Qt.point(p.x, p.y);
-            root.fly({ kind: "away", screen: g.name, item: it, rect: { x: it.x, y: it.y, w: it.w, h: it.h } });
+            root.fly({ kind: "away", screen: g.name, item: it, rect: { x: it.x, y: it.y, w: it.w, h: it.h }, keepFocus: keepFocus === true });
         });
     }
 
@@ -327,7 +329,8 @@ Singleton {
     }
 
     // The overlay has its picture of the window: out of sight now, in the hidden workspace. Without its own animation
-    // (the overlay draws it leaving), and the pointer "moved" where it is so the window under it takes the focus.
+    // (the overlay draws it leaving), and the pointer "moved" where it is so the window under it takes the focus (unless
+    // the keyboard is to stay where it is).
     function hideNow(id) {
         if (flight?.id !== id || flight.hidden)
             return;
@@ -338,7 +341,7 @@ Singleton {
         lua("local w = " + Lua.str("address:0x" + it.address)
             + " hl.dispatch(hl.dsp.window.set_prop({ window = w, prop = \"no_anim\", value = \"true\" }))"
             + " hl.dispatch(hl.dsp.window.move({ workspace = " + Lua.str(workspace) + ", follow = false, window = w }))"
-            + " local c = hl.get_cursor_pos() if c then hl.dispatch(hl.dsp.cursor.move({ x = c.x, y = c.y })) end");
+            + (flight.keepFocus ? "" : " local c = hl.get_cursor_pos() if c then hl.dispatch(hl.dsp.cursor.move({ x = c.x, y = c.y })) end"));
     }
 
     // The frame has grown to the old place: the window goes there, on the workspace this screen shows, focused (focusing
@@ -391,6 +394,57 @@ Singleton {
         HyprIpc.send("dispatch function() " + body + " end");
     }
 
+    // ------------------------------------------------------------------ away by itself
+
+    // A floating window that opens a tiled one on its own workspace goes away by itself (Settings > Workspaces, on by
+    // default): the new window would open under it. Opened by it means: it had the keyboard when the new one appeared.
+    // (The processes can't tell: an app already running, a browser, an office suite, opens the window from its own
+    // process, not as a child of the file manager.)
+    property string activeNow: ""      // the window with the keyboard (Hyprland's activewindowv2, no 0x)
+    property string activeBefore: ""   // the one before it
+
+    function windowOpened(addr) {
+        if (!Config.stashAuto)
+            return;
+        // Hyprland usually focuses the new window before it says it opened
+        const opener = activeNow === addr ? activeBefore : activeNow;
+        if (opener === "" || opener === addr || items.some(it => it.address === opener))
+            return;
+        HyprIpc.json("j/clients", clients => {
+            if (!clients)
+                return;
+            const find = a => clients.find(c => String(c.address).replace(/^0x/, "") === a);
+            const win = find(addr), from = find(opener);
+            if (!win || !from || win.floating || !from.floating || from.fullscreen || from.pinned)
+                return;
+            if (win.workspace?.id !== from.workspace?.id || (from.workspace?.name ?? "").startsWith("special:"))
+                return;
+            autoRetry.win = from;
+            autoRetry.keepFocus = root.activeNow === addr;
+            if (root.flight)
+                autoRetry.restart();   // another window still on its way: right after it
+            else
+                autoRetry.go();
+        });
+    }
+
+    Timer {
+        id: autoRetry
+
+        property var win: null
+        property bool keepFocus: false
+
+        function go() {
+            const w = win;
+            win = null;
+            if (w && !root.flight)
+                root.putAway(w, keepFocus);
+        }
+
+        interval: 600
+        onTriggered: go()
+    }
+
     // ------------------------------------------------------------------ keeping the list
 
     function save() {
@@ -441,7 +495,14 @@ Singleton {
         target: Hyprland
 
         function onRawEvent(event) {
-            if (event.name === "closewindow") {
+            if (event.name === "activewindowv2") {
+                if (event.data !== root.activeNow) {
+                    root.activeBefore = root.activeNow;
+                    root.activeNow = event.data;
+                }
+            } else if (event.name === "openwindow") {
+                root.windowOpened(event.data.split(",")[0]);
+            } else if (event.name === "closewindow") {
                 if (root.items.some(it => it.address === event.data)) {
                     root.items = root.items.filter(it => it.address !== event.data);
                     root.save();
