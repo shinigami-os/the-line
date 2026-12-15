@@ -458,15 +458,23 @@ for i = 1, 10 do
     bind("SUPER+SHIFT+code:" .. code, hl.dsp.window.move({ workspace = i, follow = true }), { desc = "Workspaces: Send the window to workspace " .. i .. " and follow" })
 end
 -- Next / previous workspace: one step per scroll notch or key press. Scroll up goes to the next one, unless the
--- "workspaceScrollInverted" setting is on.
+-- "workspaceScrollInverted" setting is on. The ten workspaces are a ring: after 10 comes 1, before 1 comes 10
+-- (Hyprland's own "r+1" went on to 11, 12... workspaces with no key and no place on the line).
+local function step_workspace(delta)
+    return function()
+        local ws = hl.get_active_workspace()
+        local id = math.max(1, math.min(10, ws and ws.id or 1))
+        hl.dispatch(hl.dsp.focus({ workspace = (id - 1 + delta) % 10 + 1 }))
+    end
+end
 local scroll_inverted = the_line_setting("workspaceScrollInverted") == true
-bind(scroll_inverted and "SUPER+mouse_down" or "SUPER+mouse_up", hl.dsp.focus({ workspace = "r+1" }), { desc = "Workspaces: Next workspace" })
-bind(scroll_inverted and "SUPER+mouse_up" or "SUPER+mouse_down", hl.dsp.focus({ workspace = "r-1" }), { desc = "Workspaces: Previous workspace" })
+bind(scroll_inverted and "SUPER+mouse_down" or "SUPER+mouse_up", step_workspace(1), { desc = "Workspaces: Next workspace" })
+bind(scroll_inverted and "SUPER+mouse_up" or "SUPER+mouse_down", step_workspace(-1), { desc = "Workspaces: Previous workspace" })
 for _, key in ipairs({ "Right", "K" }) do
-    bind("SUPER+ALT+" .. key, hl.dsp.focus({ workspace = "r+1" }), { desc = "Workspaces: Next workspace" })
+    bind("SUPER+ALT+" .. key, step_workspace(1), { desc = "Workspaces: Next workspace" })
 end
 for _, key in ipairs({ "Left", "H" }) do
-    bind("SUPER+ALT+" .. key, hl.dsp.focus({ workspace = "r-1" }), { desc = "Workspaces: Previous workspace" })
+    bind("SUPER+ALT+" .. key, step_workspace(-1), { desc = "Workspaces: Previous workspace" })
 end
 
 -- Touchpad: 4 fingers sideways for workspaces, up or down for fullscreen.
