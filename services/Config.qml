@@ -149,6 +149,19 @@ Singleton {
     property bool loadedOnce: false
     readonly property bool inShell: Quickshell.appId !== "the-line-settings"
     onWorkspaceScrollInvertedChanged: if (loadedOnce && inShell) HyprIpc.send("reload")
+
+    // A TV or a projector that cuts off the picture's edges (overscan): the % of the screen kept clear at each edge, by
+    // screen. Hyprland reads it too (session/hyprland.lua: the screen's reserved area), so windows stay inside as well.
+    readonly property var screenEdges: adapter.screenEdges
+    function edgesOf(screen) {
+        return Number(screenEdges?.[screen] ?? 0);
+    }
+    onScreenEdgesChanged: if (loadedOnce && inShell) edgesReload.restart()
+    Timer {
+        id: edgesReload
+        interval: 300   // a slider being moved: once it rests
+        onTriggered: HyprIpc.send("reload")
+    }
     readonly property var screenFilter: {
         const env = Quickshell.env("THE_LINE_SCREENS");
         return env ? env.split(",") : adapter.screens;
@@ -329,6 +342,7 @@ Singleton {
             property bool clockSeconds: true               // seconds on the clock tile (off: the line redraws once a minute)
             property bool clock12h: false                  // 1:49 pm instead of 13:49
             property bool kiraVoice: true                  // Kira's quotes on an empty workspace, and her one-off lines
+            property var screenEdges: ({})                  // { "HDMI-A-1": 3 }: % hidden at each edge (Settings > Displays)
             property bool workspaceScrollInverted: false   // SUPER+scroll: scroll down for the next workspace
             property bool sleeveAuto: true                  // a floating window that opens a tiled one is put away by itself
             property bool sleeveBadge: false                // Sleeve's badge on the pointer: a tick per thing in it

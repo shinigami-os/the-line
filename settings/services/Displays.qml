@@ -50,6 +50,7 @@ Singleton {
     readonly property bool enabled: current !== null && !current.disabled
     readonly property real scale: current?.scale ?? 1
     readonly property int transform: current?.transform ?? 0
+    readonly property real edges: current ? Config.edgesOf(current.name) : 0   // a TV's hidden edges, % (not part of Apply)
 
 
     // ------------------------------------------------------------------ geometry
@@ -229,6 +230,8 @@ Singleton {
             setOption(key, v);
         else if (key === "mirror")
             mirror(s, v);
+        else if (key === "edges")
+            setEdges(s.name, v);
         else if (key === "primary" && v)
             main = s.name;
         else if (key === "enabled") {
@@ -242,6 +245,16 @@ Singleton {
             // a screen showing the one turned off gets its own place back
             stage(settle(v ? plan : plan.map(o => o.mirror === s.name ? Object.assign({}, o, { mirror: "", x: rightEdge(), y: 0 }) : o)));
         }
+    }
+
+    // Written at once: nothing to keep or undo, the picture stays as it is (the shell reloads Hyprland once it rests).
+    function setEdges(name, v) {
+        const next = Object.assign({}, Config.screenEdges);
+        if (v > 0)
+            next[name] = v;
+        else
+            delete next[name];
+        Config.set("screenEdges", next);
     }
 
     function rightEdge() {

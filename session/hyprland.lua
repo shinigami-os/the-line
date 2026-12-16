@@ -484,9 +484,73 @@ hl.gesture({ fingers = 4, direction = "vertical", action = "fullscreen" })
 
 ------------- Yours -------------
 
+-- Screens whose edges a TV or a projector cuts off (Settings > Displays > Hidden edges, config.json's screenEdges: the %
+-- of the screen at each edge): every rule of such a screen reserves that much at its edges, so windows stay inside. The
+-- shell keeps its line and tiles inside the same frame.
+local screen_edges = {}
+do
+    local f = io.open(HOME .. "/.config/the-line/config.json", "r")
+    if f then
+        local block = f:read("*a"):match('"screenEdges"%s*:%s*(%b{})')
+        f:close()
+        for name, pct in (block or ""):gmatch('"([^"]+)"%s*:%s*([%d%.]+)') do
+            screen_edges[name] = tonumber(pct)
+        end
+    end
+end
+
+local function live_monitor(name)
+    for _, m in ipairs(hl.get_monitors()) do
+        if m.name == name then
+            return m
+        end
+    end
+end
+
+-- the reserved area of `name` under `rule`: its mode and scale, or the screen as it is now for "preferred" and the like
+local function edge_area(name, rule)
+    local pct = screen_edges[name]
+    if not pct or pct <= 0 then
+        return nil
+    end
+    local w, h = tostring(rule.mode or ""):match("^(%d+)x(%d+)")
+    local scale, transform = tonumber(rule.scale), tonumber(rule.transform) or 0
+    if not w then
+        local m = live_monitor(name)
+        if not m then
+            return nil
+        end
+        w, h, scale, transform = m.width, m.height, m.scale, m.transform
+    end
+    scale = scale or 1
+    w, h = tonumber(w) / scale, tonumber(h) / scale
+    if transform % 2 == 1 then
+        w, h = h, w
+    end
+    local x, y = math.floor(w * pct / 100 + 0.5), math.floor(h * pct / 100 + 0.5)
+    return { top = y, right = x, bottom = y, left = x }
+end
+
+local edged = {}
+local hl_monitor = hl.monitor
+hl.monitor = function(rule)
+    if type(rule) == "table" and rule.output and rule.output ~= "" then
+        edged[rule.output] = true
+        rule.reserved_area = edge_area(rule.output, rule) or rule.reserved_area
+    end
+    return hl_monitor(rule)
+end
+
 -- Every screen starts at 125%; monitors.lua (Settings > Displays) overrides it per screen.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1.25 })
 load_user("monitors")
+-- a screen with hidden edges but no rule of its own (the one above): one, as it is now, with the edges
+for name in pairs(screen_edges) do
+    local m = not edged[name] and live_monitor(name)
+    if m then
+        hl.monitor({ output = name, mode = "preferred", position = "auto", scale = m.scale })
+    end
+end
 load_user("input")     -- written by The Line from config.json (Settings > Input)
 load_user("apps")
 -- The settings app floats at the size it is drawn for, centred.

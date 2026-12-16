@@ -144,7 +144,25 @@ Scope {
     readonly property bool pointerHere: Pointer.x >= modelData.x && Pointer.x < modelData.x + modelData.width
         && Pointer.y >= modelData.y && Pointer.y < modelData.y + modelData.height
     readonly property bool pointerAtEdge: pointerHere && Pointer.y - modelData.y < 2
-    readonly property bool pointerInBand: pointerHere && Pointer.y - modelData.y < 10 + Theme.tileHeight + 16
+    readonly property bool pointerInBand: pointerHere && Pointer.y - modelData.y < edgeY + 10 + Theme.tileHeight + 16
+
+    // A TV or a projector that cuts off the picture's edges (Settings > Displays > Hidden edges): the line, the tiles and
+    // the dialogs keep that far in; Hyprland keeps the windows inside too (session/hyprland.lua). Each change shows the
+    // frame for a few seconds, to raise it until the frame shows whole.
+    readonly property real edgePct: Config.edgesOf(screenName)
+    readonly property int edgeX: Math.round(modelData.width * edgePct / 100)
+    readonly property int edgeY: Math.round(modelData.height * edgePct / 100)
+    property bool edgesReady: false   // not for the value read at start
+    onEdgePctChanged: if (edgesReady) edgeFrame.restart()
+    Timer {
+        interval: 3000
+        running: true
+        onTriggered: root.edgesReady = true
+    }
+    Timer {
+        id: edgeFrame
+        interval: 5000
+    }
 
     Timer {
         id: edgeHold
@@ -243,7 +261,7 @@ Scope {
     // (an idle inhibitor needs a surface), the story, the lock.
     readonly property bool needed: stage < 3 || target < 3 || peek || lineEvent || keysHere || storyHere || overlayInput || overlayKeys
         || sleeveHere || sleeveMoving || sleeveInput
-        || Power.keepAwake || LineState.flashOn || LineState.alertName !== ""
+        || Power.keepAwake || LineState.flashOn || LineState.alertName !== "" || edgeFrame.running
 
     PanelWindow {
         id: win
@@ -439,11 +457,21 @@ Scope {
                 shown: Voice.eventActive && Voice.eventScreen === root.screenName && root.stage < 3 && !root.fullscreen
             }
 
+            // What the screen really shows (all of it, unless its edges are hidden)
+            Item {
+                id: safe
+                anchors.fill: parent
+                anchors.leftMargin: root.edgeX
+                anchors.rightMargin: root.edgeX
+                anchors.topMargin: root.edgeY
+                anchors.bottomMargin: root.edgeY
+            }
+
             // The three tiles. In fullscreen they fold up into the line (stage 2).
             Item {
                 id: tiles
 
-                anchors.fill: parent
+                anchors.fill: safe
                 enabled: root.stage === 0
 
                 WorkspaceTile {
@@ -476,7 +504,7 @@ Scope {
             Line {
                 // on the screens the story doesn't tell itself on, nothing of it may show (the pulse, the gauge)
                 visible: !(root.storyHere && !root.storyScreen && !Welcome.finale)
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
                 quietDesktop: root.desktopEmpty
                 workspace: root.workspace
@@ -498,27 +526,27 @@ Scope {
             }
 
             CheatSheet {
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
             }
 
             PowerMenu {
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
             }
 
             ClipboardDialog {
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
             }
 
             EmojiDialog {
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
             }
 
             AppsDialog {
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
             }
 
@@ -528,7 +556,7 @@ Scope {
             Item {
                 id: band
                 width: parent.width
-                height: 10 + Theme.tileHeight + (root.edgePeek ? 16 : 0)
+                height: root.edgeY + 10 + Theme.tileHeight + (root.edgePeek ? 16 : 0)
 
                 HoverHandler {
                     id: bandHover
@@ -553,13 +581,42 @@ Scope {
 
             WallpaperStrip {
                 id: wallStrip
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
             }
 
             PolkitDialog {
-                anchors.fill: parent
+                anchors.fill: safe
                 screenName: root.screenName
+            }
+
+            Rectangle {
+                anchors.fill: safe
+                visible: edgeFrame.running
+                color: "transparent"
+                border.width: 3
+                border.color: Theme.accent
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: edgeLabel.implicitWidth + 40
+                    height: edgeLabel.implicitHeight + 28
+                    color: Theme.surface
+                    border.width: 1
+                    border.color: Theme.accent
+
+                    Text {
+                        id: edgeLabel
+                        anchors.centerIn: parent
+                        textFormat: Text.PlainText
+                        text: "Hidden edges " + root.edgePct + " %\nRaise it until this frame shows whole"
+                        horizontalAlignment: Text.AlignHCenter
+                        lineHeight: 1.4
+                        font.family: Theme.fontMono
+                        font.pixelSize: 15
+                        color: Theme.accent
+                    }
+                }
             }
         }
     }
