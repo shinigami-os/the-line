@@ -105,6 +105,14 @@ and place), a resize mode on the arrows, and a **fullscreen** that plays in stag
 into the line, the line withdraws. Push the pointer against the top edge for 400 ms and it all comes back until the
 pointer leaves.
 
+**Sleeve.** Tap `Super+S` on a floating window and it collapses into the pointer, still running, out of the way; it
+follows you to every workspace and screen. Hold `Super+S`: one line comes out of the pointer for each window put away,
+aimed at the place it goes back to; flick toward one and let go (letting go in the middle picks nothing). A floating
+window that opens a tiled one (a file manager opening a file) goes away by itself. Files too: drag one from any app and
+tap `Super+S` on the way, a thread drops from the pointer and catches it. They hang on that thread, five at a time, until
+logout: copied into memory up to 64 MB, kept as a link above; drag one off into any app. The key can be a mouse button
+(Settings › Shortcuts), and the pointer can wear a badge counting what is in the sleeve (Settings › Workspaces).
+
 **Music.** MPRIS players show on the left tile; the panel has the cover, a track ruler with seek and the controls.
 `SUPER+M` turns the line into a **visualiser**: the frequencies hang from it as ticks, one every 6 px on any screen
 (needs `cava`; off at every login).
@@ -154,6 +162,7 @@ them is your job (`EASTER_EGGS.md` has the spoilers).
 | `Super+1…0` · `Super+Ctrl+1…0` · `Super+Shift+1…0` | go to a workspace · send the window there · send it and follow |
 | `Super+arrows` (or `U H J K`) · with `Shift` | focus · move the window |
 | `Super+F` · `Super+Alt+Space` · `Super+Y` · `Super+R` · `Super+Q` | fullscreen · float or tile · toggle split · resize mode · close |
+| **tap `Super+S`** · **hold** | put the floating window in the sleeve (or catch a dragged file) · bring one back |
 | `Super+N` · `Super+A` · `Super+P` | notifications and calendar · quick settings · performance |
 | `Super+T` · `Super+M` · `Super+V` · `Super+;` | wallpapers · music visualiser · clipboard · emoji |
 | `Super+I` · `Super+L` · `Super+F1` · `Ctrl+Alt+Delete` | settings · lock · every shortcut · power menu |
