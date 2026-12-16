@@ -9,6 +9,9 @@ along the outline, like the notification pulse on the line. On the text cursor, 
 bounces from one end of the I-beam to the other; on the crosshair it goes out along the four branches and back.
 
     python3 cursor/build.py [output dir]      (default: cursor/build/TheLine)
+    python3 cursor/build.py --sleeve-badge WINDOWS FILES OUT BASE
+                                              a hidden copy of the theme BASE in OUT, its arrow and link pointer with
+                                              Sleeve's badge (the shell's option): a tick per window (accent), per file
 
 Everything is drawn on a 32-unit grid and rendered at each size with 4x supersampling.
 """
@@ -129,6 +132,15 @@ def badge(pen, draw):
     """A small square badge at the bottom right of an arrow (copy, alias, help...)."""
     pen.rect(17, 19, 29, 31)
     draw(pen)
+
+
+def sleeve_ticks(windows, files):
+    """Sleeve's badge: what is in the sleeve, as upright ticks in the badge (four at most, both kinds keep one)."""
+    def draw(pen):
+        for i, color in enumerate([ACCENT] * windows + [LINE] * files):
+            x = 19.6 + i * 2.6
+            pen.d.rectangle([x * pen.k, 22 * pen.k, (x + 1.3) * pen.k, 28 * pen.k], fill=color)
+    return draw
 
 
 def blades(pen, cx, cy, scale, lit):
@@ -346,8 +358,14 @@ def xcursor(images):
     return bytes(out)
 
 
-def render(name):
+def render(name, extra=None):
     draw, (hx, hy), frames = CURSORS[name]
+    if extra:
+        base_draw = draw
+
+        def draw(pen, f):
+            base_draw(pen, f)
+            badge(pen, extra)
     images = []
     for size in SIZES:
         for f in range(frames):
@@ -383,7 +401,44 @@ def hyprcursor(name, images, aliases):
     return buf.getvalue()
 
 
+# ---------------------------------------------------------------- Sleeve's badge
+
+def sleeve_variant(windows, files, out, base):
+    """OUT: the theme BASE (hard links where it can, copies elsewhere), hidden, named after OUT, whose arrow and link
+    pointer wear the badge. Hyprland is pointed at it with hyprctl setcursor; the other cursors are BASE's own."""
+    import shutil
+    name = os.path.basename(out.rstrip("/"))
+    tmp = out + ".new"
+    shutil.rmtree(tmp, ignore_errors=True)
+
+    def link_or_copy(src, dst):
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+
+    shutil.copytree(base, tmp, symlinks=True, copy_function=link_or_copy)
+    with open(os.path.join(tmp, "index.theme"), "w") as f:
+        f.write(f"[Icon Theme]\nName={name}\nComment=The Line's cursors with Sleeve's badge\nHidden=true\n")
+    with open(os.path.join(tmp, "manifest.hl"), "w") as f:
+        f.write(f"name = {name}\ndescription = The Line's cursors with Sleeve's badge\nversion = 1\ncursors_directory = hyprcursors\n")
+    ticks = sleeve_ticks(windows, files)
+    for cname in ("default", "pointer"):
+        images = render(cname, ticks)
+        for path, data in ((os.path.join(tmp, "cursors", cname), xcursor(images)),
+                           (os.path.join(tmp, "hyprcursors", cname + ".hlc"), hyprcursor(cname, images, ALIASES.get(cname, [])))):
+            if os.path.lexists(path):
+                os.remove(path)   # (a hard link to BASE's file: BASE keeps its own)
+            with open(path, "wb") as f:
+                f.write(data)
+    shutil.rmtree(out, ignore_errors=True)
+    os.rename(tmp, out)
+
+
 def main():
+    if len(sys.argv) == 6 and sys.argv[1] == "--sleeve-badge":
+        sleeve_variant(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5])
+        return
     here = os.path.dirname(os.path.abspath(__file__))
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "build", "TheLine")
     cursors = os.path.join(out, "cursors")

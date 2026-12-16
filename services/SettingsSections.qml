@@ -17,7 +17,7 @@ Singleton {
         { id: "displays", name: "Displays", keywords: "monitor screen resolution scale refresh primary", plan: "Resolution, scale, position, primary screen" },
         { id: "input", name: "Input", keywords: "keyboard layout touchpad mouse tap natural scroll", plan: "Keyboard layout, touchpad speed, tap, natural scroll" },
         { id: "appearance", name: "Appearance", keywords: "theme look colour color accent wallpaper motion animation icons", plan: "Wallpaper, accent, icon theme, motion" },
-        { id: "workspaces", name: "Workspaces", keywords: "workspace app rule floating", plan: "Bind an app to a workspace, remembered floating apps" },
+        { id: "workspaces", name: "Workspaces", keywords: "workspace app rule floating sleeve", plan: "Bind an app to a workspace, remembered floating apps, Sleeve" },
         { id: "shortcuts", name: "Shortcuts", keywords: "keys keybinds bindings hotkeys", plan: "Every shortcut, edit app keys, rebind The Line's keys" },
         { id: "power", name: "Power & idle", keywords: "idle dim lock suspend sleep battery charge power button", plan: "Dim, lock and suspend times, power button, battery charge limit" },
         { id: "notifications", name: "Notifications", keywords: "dnd do not disturb toast", plan: "Do not disturb schedule, muted apps" },

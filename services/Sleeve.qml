@@ -75,8 +75,10 @@ Singleton {
             pointerAt(pointer.x - g.x, pointer.y - g.y);
     }
 
-    // The tiles' distance from the pointer, the least angle between two lines, how far off a flick may head.
+    // The tiles' distance from the pointer, the least angle between two lines, how far off a flick may head, and the
+    // dead zone around where it came out (the pointer there picks nothing).
     readonly property int reach: 96
+    readonly property int deadZone: 18
     readonly property real spread: 0.55
     readonly property real cone: Math.PI / 2
     readonly property int tileTop: 10 + Theme.tileHeight + 16
@@ -120,14 +122,8 @@ Singleton {
         if (used)
             return;
         if (held) {
-            if (openScreen !== "" && mode === "hold") {
-                if (selected >= 0)
-                    pick(selected);
-                else if (threadLit)
-                    mode = "tap";   // the thread stays: files are dragged off it at leisure
-                else
-                    close();
-            }
+            if (openScreen !== "" && mode === "hold")
+                letGo();
             return;
         }
         // a drag may still show up under the pointer: the tap waits for the end of that look
@@ -135,6 +131,24 @@ Singleton {
             pendingTap = true;
         else
             tap();
+    }
+
+    // Letting go of a hold picks what the pointer aims at now (read once more from Hyprland): a window's line, the
+    // thread, or a file on it. In the dead zone around the centre, nothing: the container closes.
+    function letGo() {
+        HyprIpc.json("j/cursorpos", p => {
+            if (openScreen === "" || mode !== "hold")
+                return;
+            const g = screenGeo(openScreen);
+            if (p && g)
+                pointerAt(p.x - g.x, p.y - g.y);
+            if (selected >= 0)
+                pick(selected);
+            else if (threadLit)
+                mode = "tap";   // the thread stays: files are dragged off it at leisure
+            else
+                close();
+        });
     }
 
     // ------------------------------------------------------------------ catching a file
@@ -398,6 +412,24 @@ Singleton {
         return "file://" + path.split("/").map(encodeURIComponent).join("/");
     }
 
+    // The file whose tag is under (x, y) on the open thread, or "". A tag is its square on the thread and its name beside
+    // it (taken as wide as a long name: the tags hold the pointer themselves when hovered, this is for a held key or
+    // button, whose pointer events go elsewhere).
+    function fileAt(x, y) {
+        if (files.length === 0)
+            return "";
+        const reachSide = 13 + 6 + 260;
+        const inX = threadSide > 0 ? x >= anchor.x - 13 && x <= anchor.x + reachSide : x <= anchor.x + 13 && x >= anchor.x - reachSide;
+        if (!inX)
+            return "";
+        for (let k = 0; k < maxShown && offset + k < files.length; k++) {
+            const cy = anchor.y + threadDir * (threadLead + threadStep * k + threadStep / 2);
+            if (Math.abs(y - cy) <= 13)
+                return files[offset + k].id;
+        }
+        return "";
+    }
+
     function pickFile(id) {
         if (openScreen === "")
             return;
@@ -609,9 +641,10 @@ Singleton {
         pickedFile = "";
     }
 
-    // The pointer moved over the open container (on its screen). Past a few pixels from where it came out, the line
-    // closest in direction is picked (a flick splits the circle between the lines), unless the pointer heads away from
-    // all of them (more than `cone` off the nearest): that lets go of the pick. The pick stays while the pointer rests.
+    // The pointer moved over the open container (on its screen): it picks what it aims at. Over a tile or a file's tag,
+    // that one; in the dead zone around where the container came out, nothing; elsewhere the line closest in direction
+    // (a flick splits the circle between the lines, the thread being one of them), unless the pointer heads away from all
+    // of them (more than `cone` off the nearest).
     function pointerAt(x, y) {
         if (openScreen === "")
             return;
@@ -624,8 +657,17 @@ Singleton {
             pickedFile = "";
             return;
         }
-        if (Math.hypot(dx, dy) < 14)
+        const file = fileAt(x, y);
+        if (file !== "") {
+            pickFile(file);
             return;
+        }
+        if (Math.hypot(dx, dy) < deadZone) {
+            selected = -1;
+            threadPicked = false;
+            pickedFile = "";
+            return;
+        }
         const a = Math.atan2(dy, dx);
         let best = -1, bd = 1e9;
         entries.forEach((e, i) => {
@@ -648,8 +690,8 @@ Singleton {
             threadPicked = false;
         } else if (best === -2) {
             selected = -1;
-            if (pickedFile === "")
-                threadPicked = true;   // already on one of its files: that one stays
+            pickedFile = "";
+            threadPicked = true;
         } else {
             selected = best;
             threadPicked = false;
@@ -861,6 +903,109 @@ Singleton {
         onTriggered: go()
     }
 
+    // ------------------------------------------------------------------ the badge (an option, off by default)
+
+    // A tick per thing in the sleeve, in the corner of the pointer (the slot The Line's cursor already uses for copy and
+    // help): accent for windows, light for files, four at most, each kind keeping one. It is a variant of the cursor theme,
+    // drawn the first time it is needed (cursor/build.py --sleeve-badge, half a second) into a hidden theme beside the
+    // user's own, and set with hyprctl setcursor. Apps that draw their own cursor (XWayland, some GTK 3) keep the plain one.
+    readonly property string badgeTheme: {
+        if (!Config.sleeveBadge)
+            return "TheLine";
+        let w = Math.min(windows.length, 4), f = Math.min(files.length, 4 - w);
+        if (files.length > 0 && f === 0) {
+            w = 3;
+            f = 1;
+        }
+        return w + f === 0 ? "TheLine" : "TheLine-sleeve-w" + w + "f" + f;
+    }
+    property string appliedCursor: "TheLine"
+    property bool badgeAgain: false
+
+    onBadgeThemeChanged: badgeSoon.restart()
+
+    Timer {
+        id: badgeSoon
+        interval: 150
+        onTriggered: root.applyBadge()
+    }
+
+    function applyBadge() {
+        const name = badgeTheme;
+        if (name === appliedCursor)
+            return;
+        if (badgeRun.running) {
+            badgeAgain = true;
+            return;
+        }
+        appliedCursor = name;
+        const m = name.match(/w(\d)f(\d)$/);
+        badgeRun.command = ["sh", "-c", badgeScript, "sh", name, Quickshell.env("HYPRCURSOR_SIZE") || Quickshell.env("XCURSOR_SIZE") || "24",
+            Quickshell.env("THE_LINE_DIR") || "/usr/share/the-line", Quickshell.env("HOME") + "/.local/share/icons", String(Config.accent),
+            m ? m[1] : "0", m ? m[2] : "0", Config.sleeveBadge ? "on" : "off"];
+        badgeRun.running = true;
+    }
+
+    // The variant is drawn again when the user's theme changed since (a new accent rebuilds it); with the option turned
+    // off, the variants go.
+    readonly property string badgeScript: "name=$1 size=$2 shell=$3 icons=$4 accent=$5 w=$6 f=$7 option=$8\n"
+        + "if [ \"$name\" != TheLine ]; then\n"
+        + "  base=\"$icons/TheLine\"; [ -d \"$base\" ] || base=/usr/share/icons/TheLine\n"
+        + "  out=\"$icons/$name\"; stamp=\"$(stat -c %Y \"$base/cursors/default\" 2>/dev/null)-$accent\"\n"
+        + "  if [ \"$(cat \"$out/.stamp\" 2>/dev/null)\" != \"$stamp\" ]; then\n"
+        + "    mkdir -p \"$icons\" && THE_LINE_ACCENT=\"$accent\" nice -n 10 python3 -I \"$shell/cursor/build.py\" --sleeve-badge \"$w\" \"$f\" \"$out\" \"$base\" \\\n"
+        + "      && printf %s \"$stamp\" > \"$out/.stamp\" || name=TheLine\n"
+        + "  fi\n"
+        + "fi\n"
+        + "hyprctl setcursor \"$name\" \"$size\" >/dev/null\n"
+        + "[ \"$option\" = off ] && rm -rf \"$icons\"/TheLine-sleeve-*\n"
+        + "exit 0\n"
+
+    Process {
+        id: badgeRun
+
+        onExited: {
+            if (root.badgeAgain) {
+                root.badgeAgain = false;
+                root.applyBadge();
+            }
+        }
+    }
+
+    // A new accent rebuilds the user's cursor theme (session/the-line-apply) and sets the plain one: the badge comes back
+    // once that is done (the variant is then drawn again in the new accent).
+    Connections {
+        target: Config
+
+        function onAccentChanged() {
+            if (root.badgeTheme === "TheLine")
+                return;
+            badgeAfterAccent.count = 0;
+            badgeAfterAccent.restart();
+        }
+
+        // turned off: the plain cursor, and the variants drawn so far go
+        function onSleeveBadgeChanged() {
+            if (!Config.sleeveBadge) {
+                root.appliedCursor = "";
+                badgeSoon.restart();
+            }
+        }
+    }
+    Timer {
+        id: badgeAfterAccent
+
+        property int count: 0
+
+        interval: count === 0 ? 12000 : 30000
+        onTriggered: {
+            root.appliedCursor = "";
+            root.applyBadge();
+            if (++count < 2)
+                restart();
+        }
+    }
+
     // ------------------------------------------------------------------ keeping the list
 
     function save() {
@@ -906,13 +1051,24 @@ Singleton {
         printErrors: false
     }
 
-    Component.onCompleted: restore()
+    Component.onCompleted: {
+        restore();
+        // the badge off, but variants left from before (turned off while the shell was not running): the plain cursor
+        if (!Config.sleeveBadge)
+            Quickshell.execDetached(["sh", "-c", "ls -d \"$1\"/TheLine-sleeve-* >/dev/null 2>&1 || exit 0; hyprctl setcursor TheLine \"$2\" >/dev/null; rm -rf \"$1\"/TheLine-sleeve-*",
+                "sh", Quickshell.env("HOME") + "/.local/share/icons", Quickshell.env("HYPRCURSOR_SIZE") || "24"]);
+    }
 
     // A window closed while put away (the app quit by itself), or taken out of the workspace by something else.
     Connections {
         target: Hyprland
 
         function onRawEvent(event) {
+            // a reload can set Hyprland's cursor back to the plain theme
+            if (event.name === "configreloaded" && root.appliedCursor !== "TheLine") {
+                root.appliedCursor = "";
+                badgeSoon.restart();
+            }
             if (event.name === "activewindowv2") {
                 if (event.data !== root.activeNow) {
                     root.activeBefore = root.activeNow;
