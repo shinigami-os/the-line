@@ -473,11 +473,9 @@ for _, key in ipairs({ "Left", "H" }) do
     bind("SUPER+ALT+" .. key, step_workspace(-1), { desc = "Workspaces: Previous workspace" })
 end
 
--- Touchpad: 4 fingers sideways for workspaces, in the same ring as the keys (past 10 comes 1): fingers to the left for
--- the next one, as the content moves with them. One step per swipe, once the fingers have gone far enough (Hyprland's own
--- workspace swipe follows the fingers, but stops at the last workspace or makes new ones past it). Up or down: fullscreen.
-hl.gesture({ fingers = 4, direction = "left", action = step_workspace(1) })
-hl.gesture({ fingers = 4, direction = "right", action = step_workspace(-1) })
+-- Touchpad: 4 fingers sideways for workspaces, up or down for fullscreen. Hyprland's own swipe, which follows the fingers
+-- (so it does not loop like the keys: a stepped swipe that looped lost that motion, the owner preferred the motion).
+hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 4, direction = "vertical", action = "fullscreen" })
 
 ------------- Yours -------------
