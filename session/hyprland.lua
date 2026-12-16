@@ -123,6 +123,9 @@ hl.config({
     dwindle = {
         preserve_split = true,
     },
+    -- Tells a TV what it shows (the HDMI "IT content" flag): Graphics on the desktop, a fullscreen app's own type
+    -- otherwise. Many TVs stop cutting off the edges for it. It is Hyprland's default; kept here on purpose.
+    render = { send_content_type = true },
     misc = {
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
