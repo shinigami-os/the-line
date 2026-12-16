@@ -2,7 +2,7 @@ import QtQuick
 import TheLine.Ui
 
 // One line of the status panel's Wi-Fi and Bluetooth views: a name, a muted detail, a status at the right. `lit` marks
-// the one in use with the accent tick.
+// the one in use with the accent tick. `action` (e.g. "forget") takes the status's place while the pointer is on the line.
 Item {
     id: line
 
@@ -11,9 +11,12 @@ Item {
     property string status
     property color statusColor: Theme.muted
     property bool lit: false
+    property string action
+    readonly property bool acting: action !== "" && hover.hovered && slot.children.length === 0
     default property alias extra: slot.data   // replaces `status` (the signal bars)
 
     signal clicked
+    signal actionClicked
 
     height: 34
 
@@ -48,7 +51,7 @@ Item {
     Text {
         anchors.left: nameText.right
         anchors.leftMargin: 10
-        anchors.right: slot.children.length > 0 ? slot.left : statusText.left
+        anchors.right: slot.children.length > 0 ? slot.left : line.acting ? actionText.left : statusText.left
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideRight
@@ -63,12 +66,28 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-        visible: slot.children.length === 0
+        visible: slot.children.length === 0 && !line.acting
         textFormat: Text.PlainText
         text: line.status
         font.family: Theme.fontMono
         font.pixelSize: 10
         color: line.statusColor
+    }
+    Text {
+        id: actionText
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        visible: line.acting
+        textFormat: Text.PlainText
+        text: line.action
+        font.family: Theme.fontMono
+        font.pixelSize: 10
+        color: actionHover.hovered ? Theme.error : Theme.muted
+
+        HoverHandler {
+            id: actionHover
+        }
     }
     Item {
         id: slot
@@ -84,6 +103,11 @@ Item {
         cursorShape: Qt.PointingHandCursor
     }
     TapHandler {
-        onTapped: line.clicked()
+        onTapped: {
+            if (line.acting && actionHover.hovered)
+                line.actionClicked();
+            else
+                line.clicked();
+        }
     }
 }

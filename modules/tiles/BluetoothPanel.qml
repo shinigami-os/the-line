@@ -6,7 +6,8 @@ import TheLine.Ui
 import qs.services
 
 // The status panel's Bluetooth view (right-click on Bluetooth): the adapter, its devices (connected first, then paired,
-// then the ones met while looking), connect or disconnect with a click. It looks for new devices while it is shown.
+// then the ones met while looking), connect or disconnect with a click, forget a paired one. It looks for new devices
+// while it is shown.
 Item {
     id: bt
 
@@ -114,7 +115,9 @@ Item {
             status: bt.stateOf(modelData)
             statusColor: modelData.connected ? Theme.accent : Theme.muted
             lit: modelData.connected
+            action: modelData.paired && !modelData.pairing ? "forget" : ""
             onClicked: bt.toggle(modelData)
+            onActionClicked: modelData.forget()
         }
     }
 
