@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 
 // The cheat sheet's zsh tab (services/Cheatsheet.qml): the shell's key bindings (bindkey), for the editing commands
-// worth knowing.
+// worth knowing. Not for a fish user (CheatsheetFish).
 Singleton {
     id: root
 
@@ -55,7 +55,7 @@ Singleton {
 
     Process {
         id: bindkey
-        command: ["sh", "-c", "command -v zsh >/dev/null && zsh -ic 'bindkey' 2>/dev/null"]
+        command: ["sh", "-c", "s=$(awk -F: -v u=\"$(id -un)\" '$1 == u { print $7 }' /etc/passwd); case \"${s:-$SHELL}\" in */fish) ;; *) command -v zsh >/dev/null && zsh -ic 'bindkey' 2>/dev/null ;; esac"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const groups = {};

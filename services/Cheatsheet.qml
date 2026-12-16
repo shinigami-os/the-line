@@ -5,12 +5,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// What the cheat sheet (SUPER+F1) shows, read live so it is always the real thing (foot, zsh and yazi each have a
-// service of their own: CheatsheetFoot, CheatsheetZsh, CheatsheetYazi):
+// What the cheat sheet (SUPER+F1) shows, read live so it is always the real thing (foot, the shells and yazi each have a
+// service of their own: CheatsheetFoot, CheatsheetZsh, CheatsheetFish, CheatsheetYazi):
 //   Desktop  Hyprland's binds (hyprctl binds -j), grouped by the "Group: what it does" of their desc,
 //            and the touchpad gestures from the session config and ~/.config/the-line/hypr/custom.lua
 //   foot     foot's own defaults (/etc/xdg/foot/foot.ini) with ~/.config/foot/foot.ini on top
 //   zsh      the shell's key bindings (bindkey), for the editing commands worth knowing
+//   fish     the same from fish's `bind`, in place of zsh when fish is the login shell
 //   yazi     yazi's default keymap (built into the binary) with ~/.config/yazi/keymap.toml on top
 // A tab only shows when there is something in it. Each tab: [{ group, rows: [{ keys: [[cap, ...], ...], text }] }]
 Singleton {
@@ -22,6 +23,7 @@ Singleton {
         { name: "Desktop", groups: desktop },
         { name: "foot", groups: CheatsheetFoot.groups },
         { name: "zsh", groups: CheatsheetZsh.groups },
+        { name: "fish", groups: CheatsheetFish.groups },
         { name: "yazi", groups: CheatsheetYazi.groups }
     ].concat(Addons.sheets).filter(t => t.groups.length > 0)
 
@@ -36,11 +38,12 @@ Singleton {
                 console.warn("cheatsheet: binds", e);
             }
         });
-        // zsh's keys (a whole interactive zsh, .zshrc and all) and yazi's (a scan of its binary) only change when you edit
+        // the shell's keys (a whole interactive zsh or fish, its config and all) and yazi's (a scan of its binary) only change when you edit
         // your dotfiles: read at the first open, and again after ten minutes, not at every open of the sheet.
         if (Date.now() - dotfilesRead > 600000) {
             dotfilesRead = Date.now();
             CheatsheetZsh.refresh();
+            CheatsheetFish.refresh();
             CheatsheetYazi.refresh();
         }
         CheatsheetFoot.refresh();
