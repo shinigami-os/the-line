@@ -36,7 +36,9 @@ Tile {
     readonly property string levelValue: alertShown ? LineState.alertDetail : LineState.gaugeKind === "addon" ? LineState.readoutText
         : LineState.gaugeKind === "vol" && Audio.muted ? "muted" : Math.round(LineState.gaugeValue * 100) + "%"
 
-    restW: levelShown ? Math.max(152, levelRow.implicitWidth + 40) : (ClockFace.binary ? 176 : Config.clock12h ? 172 : 152)
+    readonly property bool badgeShown: Notifs.unread > 0 && !open
+    restW: levelShown ? Math.max(152, levelRow.implicitWidth + 40)
+        : (ClockFace.binary ? 176 : Config.clock12h ? 172 : 152) + (tile.badgeShown ? badge.width + 10 : 0)
     toastW: LineState.toastW
     toastH: LineState.toastH
     openW: 720
@@ -208,8 +210,9 @@ Tile {
                 }
             }
             Rectangle {
+                id: badge
                 anchors.verticalCenter: parent.verticalCenter
-                visible: Notifs.unread > 0 && !tile.open
+                visible: tile.badgeShown
                 width: Math.max(16, badgeText.implicitWidth + 8)
                 height: 16
                 color: Theme.accent
