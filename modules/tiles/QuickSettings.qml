@@ -117,10 +117,67 @@ Column {
             font.pixelSize: 12
             color: Theme.text
         }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: status.sub = "sound"
+        }
+    }
+
+    // Where the sound goes; a click opens the outputs and inputs (SoundPanel).
+    PanelItem {
+        order: 3
+        shown: status.open && status.kind === "tr"
+        width: panel.width
+        height: 24
+
+        Rectangle {
+            anchors.fill: parent
+            color: outHover.hovered ? Theme.surface2 : "transparent"
+
+            Behavior on color {
+                ColorAnimation { duration: Anim.hover }
+            }
+        }
+        Text {
+            x: 4
+            anchors.verticalCenter: parent.verticalCenter
+            text: "plays on"
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            color: Theme.muted
+        }
+        Text {
+            x: 94
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 94 - 24
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            text: Audio.sink ? Audio.label(Audio.sink) : "no output"
+            font.family: Theme.fontUi
+            font.pixelSize: 12
+            color: Theme.text
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            text: "›"
+            font.family: Theme.fontMono
+            font.pixelSize: 14
+            color: outHover.hovered ? Theme.accent : Theme.muted
+        }
+        HoverHandler {
+            id: outHover
+            cursorShape: Qt.PointingHandCursor
+        }
+        TapHandler {
+            onTapped: status.sub = "sound"
+        }
     }
 
     PanelItem {
-        order: 3
+        order: 4
         shown: status.open && status.kind === "tr"
         width: panel.width
         height: 36
@@ -154,7 +211,7 @@ Column {
     }
 
     PanelItem {
-        order: 4
+        order: 5
         shown: status.open && status.kind === "tr"
         width: panel.width
         height: 44
@@ -171,7 +228,7 @@ Column {
 
     // Lock is a tap; logging out, restarting and powering off are held, like in the power menu (Super+Alt+Delete).
     PanelItem {
-        order: 5
+        order: 6
         shown: status.open && status.kind === "tr"
         width: panel.width
         height: 40
@@ -282,7 +339,7 @@ Column {
     }
 
     PanelItem {
-        order: 6
+        order: 7
         shown: status.open && status.kind === "tr"
         width: panel.width
         height: 20

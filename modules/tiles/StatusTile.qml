@@ -30,7 +30,8 @@ Tile {
         return (h > 0 ? h + " h " : "") + m + " min";
     }
 
-    // The view quick settings is showing: "" the toggles, "wifi" or "bt" the connections (right-click on the toggle).
+    // The view quick settings is showing: "" the toggles, "wifi" or "bt" the connections (right-click on the toggle),
+    // "sound" the outputs and inputs (the "plays on" line, or a right-click on Volume).
     property string sub: ""
     property int powerHover: -1   // the cell of the power row under the pointer
 
@@ -44,7 +45,7 @@ Tile {
     restW: 12 + 36 + 10 + cpuR.compactWidth + 10 + swapR.compactWidth + 10 + ramR.compactWidth + (tempR.available ? 10 + tempR.compactWidth : 0)
         + 12 + 1 + 12 + netR.compactWidth + 10 + volR.compactWidth + (hasBattery ? 10 + batR.compactWidth : 0) + 12
     openW: kind === "tp" ? 460 : 400
-    openH: Theme.tileHeight + (kind === "tp" ? 12 + performance.implicitHeight + 12 : 370)
+    openH: Theme.tileHeight + (kind === "tp" ? 12 + performance.implicitHeight + 12 : 402)
     mode: kind !== "" ? "open" : "rest"
 
     // Top row: two groups of readings. The summary opens the performance dashboard, the status group opens
@@ -251,24 +252,26 @@ Tile {
             status: tile
         },
 
-        // Right-click on Wi-Fi or Bluetooth: that toggle grows over the whole panel and holds its connections.
+        // Right-click on Wi-Fi or Bluetooth: that toggle grows over the whole panel and holds its connections. The sound
+        // view grows the same way from the volume row.
         Rectangle {
             id: grow
 
             readonly property bool expanded: tile.sub !== ""
             property string view: "wifi"   // the last one opened, kept while it shrinks back
             readonly property bool wifiView: view === "wifi"
-            readonly property bool viewOn: wifiView ? Network.wifiEnabled : (tile.btAdapter?.enabled ?? false)
-            readonly property real restX: wifiView ? 13 : 204
+            readonly property bool viewOn: wifiView ? Network.wifiEnabled : view === "sound" ? !Audio.muted : (tile.btAdapter?.enabled ?? false)
+            // where it starts from: the toggle, or the volume row and the line under it
+            readonly property rect rest: wifiView ? Qt.rect(13, 12, 183, 48) : view === "sound" ? Qt.rect(13, 146, 374, 68) : Qt.rect(204, 12, 183, 48)
 
             // 0 at rest (the toggle's own rectangle), 1 over the whole panel: position and size follow it, so the
             // start is always the toggle that was clicked.
             property real grown: expanded ? 1 : 0
 
-            x: restX + (13 - restX) * grown
-            y: 12
-            width: 183 + 191 * grown
-            height: 48 + 298 * grown
+            x: rest.x + (13 - rest.x) * grown
+            y: rest.y + (12 - rest.y) * grown
+            width: rest.width + (374 - rest.width) * grown
+            height: rest.height + (378 - rest.height) * grown
             visible: grown > 0
             color: Theme.surface
             clip: true
@@ -304,7 +307,7 @@ Tile {
                 x: 12
                 y: 8
                 width: 350
-                height: 330
+                height: 362
                 enabled: shown
 
                 WifiPanel {
@@ -320,10 +323,26 @@ Tile {
                 x: 12
                 y: 8
                 width: 350
-                height: 330
+                height: 362
                 enabled: shown
 
                 BluetoothPanel {
+                    anchors.fill: parent
+                    shown: parent.shown
+                    onBack: tile.sub = ""
+                }
+            }
+
+            PanelItem {
+                order: 1
+                shown: tile.open && tile.kind === "tr" && tile.sub === "sound"
+                x: 12
+                y: 8
+                width: 350
+                height: 362
+                enabled: shown
+
+                SoundPanel {
                     anchors.fill: parent
                     shown: parent.shown
                     onBack: tile.sub = ""
