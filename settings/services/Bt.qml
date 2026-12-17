@@ -38,22 +38,41 @@ Singleton {
         } else {
             device.trusted = true;
             pairing = device;
+            // a bond (kept keys) needs a pairable adapter, which it is not without an agent: pairable for this pairing only
+            pairableBefore = adapter.pairable;
+            adapter.pairable = true;
             device.pair();
         }
     }
 
-    // A device paired from the app connects once the pairing is done.
+    // A device paired from the app connects once the pairing is done (a connect asked while the pairing call still runs
+    // is refused; the link the pairing leaves up has no profile, and Quickshell's connect() refuses a device whose link
+    // is up, so BlueZ is asked directly then).
     property var pairing: null
+    property bool pairableBefore: false
+
+    function pairingDone() {
+        const d = pairing;
+        if (!d || d.pairing)
+            return;
+        pairing = null;
+        if (adapter)
+            adapter.pairable = pairableBefore;
+        if (d.paired && d.connected)
+            Quickshell.execDetached(["bluetoothctl", "connect", d.address]);
+        else if (d.paired)
+            d.connect();
+    }
 
     Connections {
         target: root.pairing
         ignoreUnknownSignals: true
 
+        function onPairingChanged() {
+            root.pairingDone();
+        }
         function onPairedChanged() {
-            if (root.pairing?.paired) {
-                root.pairing.connect();
-                root.pairing = null;
-            }
+            root.pairingDone();
         }
     }
 }

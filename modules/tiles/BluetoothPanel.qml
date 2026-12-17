@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import Quickshell.Bluetooth
 import TheLine.Ui
 import qs.services
@@ -21,6 +22,7 @@ Item {
 
     // A device paired from here connects once the pairing is done.
     property var pairing: null
+    property bool pairableBefore: false
 
     signal back
 
@@ -40,8 +42,29 @@ Item {
         } else {
             device.trusted = true;
             pairing = device;
+            // BlueZ keeps the keys (a bond) only while the adapter is pairable, and without an agent it is not: a pairing
+            // without a bond is gone at the first disconnect. Pairable for this pairing only (always would let anything
+            // nearby pair without asking).
+            pairableBefore = adapter.pairable;
+            adapter.pairable = true;
             device.pair();
         }
+    }
+
+    // Connect once BlueZ has finished pairing: a connect asked while the pairing call still runs is refused, and the idle
+    // link is dropped a few seconds later. The pairing leaves the link up with no profile on it, and Quickshell's connect()
+    // refuses a device whose link is up ("already connected"): BlueZ is asked directly then.
+    function pairingDone() {
+        const d = pairing;
+        if (!d || d.pairing)
+            return;
+        pairing = null;
+        if (adapter)
+            adapter.pairable = pairableBefore;
+        if (d.paired && d.connected)
+            Quickshell.execDetached(["bluetoothctl", "connect", d.address]);
+        else if (d.paired)
+            d.connect();
     }
 
     function stateOf(d) {
@@ -59,11 +82,11 @@ Item {
         target: bt.pairing
         ignoreUnknownSignals: true
 
+        function onPairingChanged() {
+            bt.pairingDone();
+        }
         function onPairedChanged() {
-            if (bt.pairing?.paired) {
-                bt.pairing.connect();
-                bt.pairing = null;
-            }
+            bt.pairingDone();
         }
     }
 
