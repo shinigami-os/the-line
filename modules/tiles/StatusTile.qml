@@ -45,7 +45,9 @@ Tile {
     restW: 12 + 36 + 10 + cpuR.compactWidth + 10 + swapR.compactWidth + 10 + ramR.compactWidth + (tempR.available ? 10 + tempR.compactWidth : 0)
         + 12 + 1 + 12 + netR.compactWidth + 10 + volR.compactWidth + (hasBattery ? 10 + batR.compactWidth : 0) + 12
     openW: kind === "tp" ? 460 : 400
-    openH: Theme.tileHeight + (kind === "tp" ? 12 + performance.implicitHeight + 12 : 402)
+    // (the power modes' row, when there are modes, is 48 px more)
+    readonly property real quickH: 402 + (Power.modes.length > 0 ? 48 : 0)
+    openH: Theme.tileHeight + (kind === "tp" ? 12 + performance.implicitHeight + 12 : quickH)
     mode: kind !== "" ? "open" : "rest"
 
     // Top row: two groups of readings. The summary opens the performance dashboard, the status group opens
@@ -271,7 +273,7 @@ Tile {
             x: rest.x + (13 - rest.x) * grown
             y: rest.y + (12 - rest.y) * grown
             width: rest.width + (374 - rest.width) * grown
-            height: rest.height + (378 - rest.height) * grown
+            height: rest.height + (tile.quickH - 24 - rest.height) * grown
             visible: grown > 0
             color: Theme.surface
             clip: true
@@ -307,7 +309,7 @@ Tile {
                 x: 12
                 y: 8
                 width: 350
-                height: 362
+                height: tile.quickH - 40
                 enabled: shown
 
                 WifiPanel {
@@ -323,7 +325,7 @@ Tile {
                 x: 12
                 y: 8
                 width: 350
-                height: 362
+                height: tile.quickH - 40
                 enabled: shown
 
                 BluetoothPanel {
@@ -339,7 +341,7 @@ Tile {
                 x: 12
                 y: 8
                 width: 350
-                height: 362
+                height: tile.quickH - 40
                 enabled: shown
 
                 SoundPanel {

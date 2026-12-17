@@ -210,8 +210,78 @@ Column {
         }
     }
 
+    // The power modes (Power.modes, power-profiles-daemon): the one in use lit, a click switches. No daemon, no row.
     PanelItem {
         order: 5
+        shown: status.open && status.kind === "tr"
+        visible: Power.modes.length > 0
+        width: panel.width
+        height: 40
+
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.border
+
+            Row {
+                anchors.fill: parent
+
+                Repeater {
+                    model: Power.modes
+
+                    Rectangle {
+                        id: modeCell
+
+                        required property string modelData
+                        required property int index
+                        readonly property bool active: Power.mode === modelData
+
+                        width: parent.width / Power.modes.length
+                        height: parent.height
+                        color: active ? Theme.accentTint : modeHover.hovered ? Theme.surface2 : "transparent"
+
+                        Behavior on color {
+                            ColorAnimation { duration: Anim.hover }
+                        }
+
+                        Rectangle {
+                            visible: modeCell.index > 0
+                            width: 1
+                            height: parent.height
+                            color: Theme.border
+                        }
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: 2
+                            color: Theme.accent
+                            visible: modeCell.active
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            textFormat: Text.PlainText
+                            text: Power.modeNames[modeCell.modelData]
+                            font.family: Theme.fontUi
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            color: modeCell.active ? Theme.accentSoft : Theme.text
+                        }
+                        HoverHandler {
+                            id: modeHover
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: Power.setMode(modeCell.modelData)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    PanelItem {
+        order: 6
         shown: status.open && status.kind === "tr"
         width: panel.width
         height: 44
@@ -228,7 +298,7 @@ Column {
 
     // Lock is a tap; logging out, restarting and powering off are held, like in the power menu (Super+Alt+Delete).
     PanelItem {
-        order: 6
+        order: 7
         shown: status.open && status.kind === "tr"
         width: panel.width
         height: 40
@@ -339,7 +409,7 @@ Column {
     }
 
     PanelItem {
-        order: 7
+        order: 8
         shown: status.open && status.kind === "tr"
         width: panel.width
         height: 20

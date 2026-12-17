@@ -128,6 +128,32 @@ ShellRoot {
         }
     }
 
+    // A new power mode (quick settings, powerprofilesctl, another app): Kira says it, and the line flashes once in the
+    // mode's colour with its name in the middle tile. Not for the mode read at start.
+    readonly property var modeLines: ({
+        "power-saver": ["power saver. sipping, not gulping.", "eco mode. every watt counts.", "slowing down. the battery thanks you."],
+        "balanced": ["balanced. the sensible one.", "back to balanced.", "middle of the road. comfortable."],
+        "performance": ["performance. let's go.", "full power. fans, sorry in advance.", "everything on. go fast."]
+    })
+    property bool modeArmed: false
+    Timer {
+        running: true
+        interval: 4000
+        onTriggered: root.modeArmed = true
+    }
+    Connections {
+        target: Power
+
+        function onModeChanged() {
+            if (!root.modeArmed || Power.modes.length === 0)
+                return;
+            const color = Power.mode === "power-saver" ? Theme.ok : Power.mode === "performance" ? Theme.error : Theme.accent;
+            LineState.alert("Power", Power.modeNames[Power.mode], color, 1);
+            const lines = root.modeLines[Power.mode];
+            Voice.say(lines[Math.floor(Math.random() * lines.length)], root.focusedScreen());
+        }
+    }
+
     // Quickshell doesn't always update a workspace's fullscreen state when an app leaves fullscreen by itself (F11),
     // nor window classes and titles: re-read them after the matching Hyprland events.
     Connections {
