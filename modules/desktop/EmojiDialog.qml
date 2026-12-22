@@ -14,7 +14,6 @@ CenterDialog {
     property int selected: 0
     readonly property var shown: visible ? Emoji.search(search.text) : []
 
-    open: UiState.emojiScreen === screenName
     boxWidth: 40 + columns * cell
     boxHeight: Math.min(18 + 30 + 50 + Math.max(grid.contentHeight, cell) + 12 + 30, Math.round(height * 0.7))
     onOutsideClicked: UiState.emojiScreen = ""

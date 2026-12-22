@@ -18,7 +18,6 @@ CenterDialog {
     property int selected: 0
     readonly property var shown: visible ? Apps.search(search.text, 1000, true) : []
 
-    open: UiState.appsScreen === screenName
     boxWidth: 40 + columns * cellW
     boxHeight: 18 + 30 + 50 + Math.max(1, Math.min(maxRows, Math.ceil(shown.length / columns))) * cellH + 12 + 30
     onOutsideClicked: UiState.appsScreen = ""

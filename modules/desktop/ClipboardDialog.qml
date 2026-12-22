@@ -17,7 +17,6 @@ CenterDialog {
         return q === "" ? Clipboard.entries : Clipboard.entries.filter(e => e.text.toLowerCase().includes(q) || (e.image && e.image.format.includes(q)));
     }
 
-    open: UiState.clipScreen === screenName
     boxWidth: 640
     boxHeight: Math.min(18 + 16 + 14 + 40 + 10 + Math.max(list.contentHeight, 40) + 10 + 30, Math.round(height * 0.7))
     onOutsideClicked: UiState.clipScreen = ""

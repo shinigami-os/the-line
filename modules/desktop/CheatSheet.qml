@@ -26,7 +26,6 @@ CenterDialog {
         return cols;
     }
 
-    open: UiState.sheetScreen === screenName
     onOutsideClicked: UiState.sheetScreen = ""
     boxWidth: Math.min(1080, width - 80)
     // As tall as the content, up to 70% of the screen (it scrolls beyond).

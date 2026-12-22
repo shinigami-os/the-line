@@ -428,8 +428,8 @@ Scope {
             WallpaperPreview {
                 anchors.fill: parent
                 screenName: root.screenName
-                open: wallStrip.open
-                path: wallStrip.picked
+                open: wallStrip.item?.open ?? false
+                path: wallStrip.item?.picked ?? ""
             }
 
             // Add-ons' overlays (services/Addons.qml): over the wallpaper's preview, under the tiles.
@@ -525,29 +525,54 @@ Scope {
                 screen: root.modelData
             }
 
-            CheatSheet {
+            OnFirstUse {
+                id: sheetPart
                 anchors.fill: safe
-                screenName: root.screenName
+                wanted: UiState.sheetScreen === root.screenName
+                sourceComponent: CheatSheet {
+                    screenName: root.screenName
+                    open: sheetPart.open
+                }
             }
 
-            PowerMenu {
+            OnFirstUse {
+                id: powerPart
                 anchors.fill: safe
-                screenName: root.screenName
+                wanted: UiState.powerScreen === root.screenName
+                sourceComponent: PowerMenu {
+                    screenName: root.screenName
+                    open: powerPart.open
+                }
             }
 
-            ClipboardDialog {
+            OnFirstUse {
+                id: clipPart
                 anchors.fill: safe
-                screenName: root.screenName
+                wanted: UiState.clipScreen === root.screenName
+                sourceComponent: ClipboardDialog {
+                    screenName: root.screenName
+                    open: clipPart.open
+                }
             }
 
-            EmojiDialog {
+            OnFirstUse {
+                id: emojiPart
                 anchors.fill: safe
-                screenName: root.screenName
+                wanted: UiState.emojiScreen === root.screenName
+                sourceComponent: EmojiDialog {
+                    screenName: root.screenName
+                    open: emojiPart.open
+                }
             }
 
-            AppsDialog {
+            OnFirstUse {
+                id: appsPart
                 anchors.fill: safe
-                screenName: root.screenName
+                wanted: UiState.appsScreen === root.screenName
+                sourceComponent: AppsDialog {
+                    screenName: root.screenName
+                    open: appsPart.open
+                }
             }
 
             // The tiles' band (the strut's height; a little more while peeking over a fullscreen window, so the
@@ -579,15 +604,24 @@ Scope {
                 z: 2000
             }
 
-            WallpaperStrip {
+            OnFirstUse {
                 id: wallStrip
                 anchors.fill: safe
-                screenName: root.screenName
+                wanted: UiState.wallScreen === root.screenName
+                sourceComponent: WallpaperStrip {
+                    screenName: root.screenName
+                    open: wallStrip.open
+                }
             }
 
-            PolkitDialog {
+            OnFirstUse {
+                id: polkitPart
                 anchors.fill: safe
-                screenName: root.screenName
+                wanted: Polkit.active && Polkit.screen === root.screenName
+                sourceComponent: PolkitDialog {
+                    screenName: root.screenName
+                    open: polkitPart.open
+                }
             }
 
             Rectangle {

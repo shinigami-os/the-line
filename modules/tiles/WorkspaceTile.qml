@@ -370,14 +370,17 @@ Tile {
             }
         },
 
-        MusicPanel {
+        OnFirstUse {
             id: musicPanel
 
             x: 13
             y: 12
             width: tile.openW - 26
             enabled: tile.kind === "tm"
-            shown: tile.kind === "tm"
+            wanted: tile.kind === "tm"
+            sourceComponent: MusicPanel {
+                shown: musicPanel.open
+            }
         },
 
         Column {

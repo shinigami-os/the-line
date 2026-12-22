@@ -12,16 +12,13 @@ Column {
     id: panel
 
     required property Item status   // the status tile this panel is grown from
+    required property bool shown
 
-    x: 13
-    y: 12
-    width: 374
-    enabled: status.kind === "tr" && status.sub === ""
     spacing: 8
 
     PanelItem {
         order: 0
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 104
 
@@ -72,7 +69,7 @@ Column {
 
     PanelItem {
         order: 1
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 14
 
@@ -87,7 +84,7 @@ Column {
 
     PanelItem {
         order: 2
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 36
 
@@ -127,7 +124,7 @@ Column {
     // Where the sound goes; a click opens the outputs and inputs (SoundPanel).
     PanelItem {
         order: 3
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 24
 
@@ -178,7 +175,7 @@ Column {
 
     PanelItem {
         order: 4
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 36
 
@@ -213,7 +210,7 @@ Column {
     // The power modes (Power.modes, power-profiles-daemon): the one in use lit, a click switches. No daemon, no row.
     PanelItem {
         order: 5
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         visible: Power.modes.length > 0
         width: panel.width
         height: 40
@@ -282,7 +279,7 @@ Column {
 
     PanelItem {
         order: 6
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 44
 
@@ -299,7 +296,7 @@ Column {
     // Lock is a tap; logging out, restarting and powering off are held, like in the power menu (Super+Alt+Delete).
     PanelItem {
         order: 7
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 40
 
@@ -410,7 +407,7 @@ Column {
 
     PanelItem {
         order: 8
-        shown: status.open && status.kind === "tr"
+        shown: panel.shown
         width: panel.width
         height: 20
 

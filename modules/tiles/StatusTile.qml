@@ -240,18 +240,31 @@ Tile {
     }
 
     bodyData: [
-        PerformancePanel {
+        OnFirstUse {
             id: performance
 
             x: 13
             y: 12
             width: 434
             enabled: tile.kind === "tp"
-            shown: tile.open && tile.kind === "tp"
+            wanted: tile.kind === "tp"
+            sourceComponent: PerformancePanel {
+                shown: performance.open
+            }
         },
 
-        QuickSettings {
-            status: tile
+        OnFirstUse {
+            id: quick
+
+            x: 13
+            y: 12
+            width: 374
+            enabled: tile.kind === "tr" && tile.sub === ""
+            wanted: tile.kind === "tr"
+            sourceComponent: QuickSettings {
+                status: tile
+                shown: quick.open
+            }
         },
 
         // Right-click on Wi-Fi or Bluetooth: that toggle grows over the whole panel and holds its connections. The sound
@@ -303,51 +316,63 @@ Tile {
                 onTapped: tile.sub = ""
             }
 
-            PanelItem {
-                order: 1
-                shown: tile.open && tile.kind === "tr" && tile.sub === "wifi"
+            OnFirstUse {
+                id: wifiPart
                 x: 12
                 y: 8
                 width: 350
                 height: tile.quickH - 40
-                enabled: shown
+                enabled: open
+                wanted: tile.kind === "tr" && tile.sub === "wifi"
+                sourceComponent: PanelItem {
+                    order: 1
+                    shown: wifiPart.open
 
-                WifiPanel {
-                    anchors.fill: parent
-                    shown: parent.shown
-                    onBack: tile.sub = ""
+                    WifiPanel {
+                        anchors.fill: parent
+                        shown: parent.shown
+                        onBack: tile.sub = ""
+                    }
                 }
             }
 
-            PanelItem {
-                order: 1
-                shown: tile.open && tile.kind === "tr" && tile.sub === "bt"
+            OnFirstUse {
+                id: btPart
                 x: 12
                 y: 8
                 width: 350
                 height: tile.quickH - 40
-                enabled: shown
+                enabled: open
+                wanted: tile.kind === "tr" && tile.sub === "bt"
+                sourceComponent: PanelItem {
+                    order: 1
+                    shown: btPart.open
 
-                BluetoothPanel {
-                    anchors.fill: parent
-                    shown: parent.shown
-                    onBack: tile.sub = ""
+                    BluetoothPanel {
+                        anchors.fill: parent
+                        shown: parent.shown
+                        onBack: tile.sub = ""
+                    }
                 }
             }
 
-            PanelItem {
-                order: 1
-                shown: tile.open && tile.kind === "tr" && tile.sub === "sound"
+            OnFirstUse {
+                id: soundPart
                 x: 12
                 y: 8
                 width: 350
                 height: tile.quickH - 40
-                enabled: shown
+                enabled: open
+                wanted: tile.kind === "tr" && tile.sub === "sound"
+                sourceComponent: PanelItem {
+                    order: 1
+                    shown: soundPart.open
 
-                SoundPanel {
-                    anchors.fill: parent
-                    shown: parent.shown
-                    onBack: tile.sub = ""
+                    SoundPanel {
+                        anchors.fill: parent
+                        shown: parent.shown
+                        onBack: tile.sub = ""
+                    }
                 }
             }
         }

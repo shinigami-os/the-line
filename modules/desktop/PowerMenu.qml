@@ -26,7 +26,6 @@ CenterDialog {
     property bool confirmed: false
     property real sweep: 0                     // 0..1, the accent running out along the screen line
 
-    open: UiState.powerScreen === screenName
     boxWidth: 640
     boxHeight: 168
     onOutsideClicked: if (!confirmed) UiState.powerScreen = ""

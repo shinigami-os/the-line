@@ -8,6 +8,7 @@ Item {
     id: rightHalf
 
     required property Item clock   // the clock tile this half of its panel belongs to
+    required property bool shown
 
     x: 301
     width: clock.openW - 301
@@ -17,7 +18,7 @@ Item {
 
     PanelItem {
         order: 1
-        shown: clock.open
+        shown: rightHalf.shown
         x: 12
         y: 12
         width: rightHalf.inner
@@ -48,7 +49,7 @@ Item {
     PanelItem {
         visible: Notifs.list.length === 0
         order: 2
-        shown: clock.open
+        shown: rightHalf.shown
         x: 12
         y: 44
         width: rightHalf.inner
@@ -81,7 +82,7 @@ Item {
                 required property int index
 
                 order: 2 + index
-                shown: clock.open
+                shown: rightHalf.shown
                 width: rightHalf.inner
                 height: cardCol.implicitHeight + 18
 
@@ -187,7 +188,7 @@ Item {
     // Controls: do not disturb, clear all.
     PanelItem {
         order: 6
-        shown: clock.open
+        shown: rightHalf.shown
         x: 12
         y: rightHalf.height - 12 - 36
         width: rightHalf.inner

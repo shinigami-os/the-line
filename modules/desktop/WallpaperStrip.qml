@@ -18,7 +18,7 @@ Item {
 
     required property string screenName
 
-    readonly property bool open: UiState.wallScreen === screenName
+    property bool open: false
     property bool contentShown: false
     property string target: ""      // "" = every screen, or a screen's name
     readonly property var screens: [""].concat(Quickshell.screens.map(s => s.name))
@@ -34,7 +34,7 @@ Item {
     property var cursors: []
     readonly property var files: lanes[lane]?.files ?? []
     readonly property int cursor: cursors[lane] ?? 0
-    readonly property string picked: files[cursor] ?? ""
+    readonly property string picked: Wallpapers.loaded ? files[cursor] ?? "" : ""   // (nothing until the list is read)
 
     readonly property int thumbW: 208
     readonly property int thumbH: 117

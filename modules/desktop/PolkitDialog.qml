@@ -8,7 +8,6 @@ CenterDialog {
 
     required property string screenName
 
-    open: Polkit.active && Polkit.screen === screenName
     boxWidth: 480
     boxHeight: 204
 
