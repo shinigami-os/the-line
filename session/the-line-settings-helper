@@ -1,5 +1,8 @@
 #!/bin/sh
 # The settings app's root side, run through pkexec (the line's polkit dialog asks for the password).
+# Installed twice, each name with its own polkit action (org.kira.the-line.settings.policy): the-line-settings-helper keeps the
+# password a few minutes, so any program of the session can use it meanwhile. What installs software, opens the computer or
+# decides who can sign in is refused there: it goes through the-line-settings-admin, which asks every time.
 # Only these verbs, every argument checked before anything is touched:
 #   hostname NAME                 /etc/hostname, /etc/hosts (127.0.1.1), the running hostname
 #   timezone Region/City          /etc/localtime (and /etc/timezone)
@@ -8,12 +11,18 @@
 #   time "YYYY-MM-DD HH:MM[:SS]"  the clock, then the hardware clock (only with ntp off)
 #   charge-limit 50..100          the battery stops charging there; kept across reboots by a udev rule
 #   face add NAME|remove ID|clear the calling user's howdy face models (NAME: 24 characters, no comma)
-#   face-pam greetd on|off        face sign-in for the login screen (the lock screen has its own services, see install.sh)
 #   power-keys lid|sleep sleep|lock|nothing   closing the lid, the sleep key: logind's own handling (systemd's or
 #                                 elogind's), in /etc/systemd or /etc/elogind, logind.conf.d/50-the-line.conf (the lock before any sleep is hypridle's)
+#   shell zsh|fish|bash           the calling user's login shell, one listed in /etc/shells (fish installed by flux on Kira)
+# and only as the-line-settings-admin:
+#   face-pam greetd on|off        face sign-in for the login screen (the lock screen has its own services, see install.sh)
 #   addon install|remove ID       an add-on of The Line, by flux (Kira): rinne, kagemusha or kokuin, with the packages
 #                                 named here for that id, never names from the caller
-#   shell zsh|fish|bash           the calling user's login shell, one listed in /etc/shells (fish installed by flux on Kira)
+#   firewall on|off               kira-firewall's service, now and at every start
+#   remote-login on|off           sshd's
+#   updates look|install          flux: looks for updates, or installs everything there is. It goes on when Settings is
+#                                 closed: what it says is in /var/lib/the-line-updates/log, how it ends in .../state
+#   updates daily on|off          the base's daily look (/etc/sv/periodic)
 set -u
 umask 022
 
@@ -82,6 +91,40 @@ have_pam_module() {
     done
     return 1
 }
+
+# A runit service on or off, now and at the next starts. `sv down` first, so that nothing starts it in between.
+service() {
+    [ -d "/etc/sv/$1" ] || die "$3"
+    if [ "$2" = on ]; then
+        rm -f "/etc/sv/$1/down"
+        sv up "/etc/sv/$1" >/dev/null || die "It could not be started"
+    else
+        touch "/etc/sv/$1/down"
+        sv down "/etc/sv/$1" >/dev/null || die "It could not be stopped"
+    fi
+}
+
+# Everything there is to update, each part tried even when another one failed.
+install_updates() {
+    failed=""
+    listed() { grep -q "^$1	" /var/lib/flux/sys-updates 2>/dev/null; }
+    # flux itself first: the new one does the rest
+    if listed flux; then flux sys upgrade flux || failed="$failed flux"; fi
+    if flux check; then
+        [ ! -s /var/lib/flux/updates ] || flux upgrade || failed="$failed packages"
+    else
+        failed="$failed packages"
+    fi
+    if listed kernel; then flux sys upgrade kernel --clean || failed="$failed kernel"; fi
+    if listed base; then flux sys upgrade base || failed="$failed base"; fi
+    [ -z "$failed" ] || { echo "Not updated:$failed"; return 1; }
+}
+
+case "${1:-}" in
+face-pam | addon | firewall | remote-login | updates)
+    [ "${0##*/}" = the-line-settings-admin ] || die "$1 needs the-line-settings-admin"
+    ;;
+esac
 
 case "${1:-}" in
 hostname)
@@ -215,6 +258,7 @@ addon)
     *) die "addon install|remove ID" ;;
     esac
     command -v flux >/dev/null 2>&1 || die "flux isn't here: install the add-on with your distribution's packages"
+    trap '' PIPE HUP   # Settings closed in the middle: flux finishes
     if [ "$2" = install ]; then
         # shellcheck disable=SC2086 # the fixed names above, one word each
         flux install -y $pkgs || die "flux couldn't install it"
@@ -223,6 +267,44 @@ addon)
             flux remove "$p" || die "flux couldn't remove $p"
         done
     fi
+    ;;
+firewall | remote-login)
+    case "${2:-}" in on | off) ;; *) die "on or off" ;; esac
+    if [ "$1" = firewall ]; then
+        service firewall "$2" "The firewall isn't installed (kira-firewall)"
+    else
+        service sshd "$2" "Remote login isn't installed (kira-net)"
+    fi
+    ;;
+updates)
+    command -v flux >/dev/null 2>&1 || die "flux isn't here: update with your distribution's tools"
+    case "${2:-}" in
+    look | install) ;;
+    daily)
+        [ -d /etc/sv/periodic ] || die "Your Kira base is too old for this: update it first"
+        case "${3:-}" in
+        on) rm -f /var/lib/kira/periodic/updates.off ;;
+        off) mkdir -p /var/lib/kira/periodic && touch /var/lib/kira/periodic/updates.off ;;
+        *) die "on or off" ;;
+        esac
+        exit 0
+        ;;
+    *) die "look, install or daily" ;;
+    esac
+    dir=/var/lib/the-line-updates   # not /run: older bases let everybody write there
+    mkdir -p "$dir"
+    exec 9> "$dir/lock"
+    # twice: Settings takes this lock for an instant when it looks whether an update is running
+    flock -n 9 || { sleep 1; flock -n 9; } || die "Already at it"
+    trap '' PIPE HUP
+    printf '%s\n' "$2" > "$dir/state"
+    exec > "$dir/log" 2>&1 < /dev/null
+    if [ "$2" = look ]; then
+        { flux check && flux sys check; } 9>&-
+    else
+        install_updates 9>&-
+    fi
+    if [ $? = 0 ]; then echo done; else echo failed; fi > "$dir/state"
     ;;
 shell)
     case "${2:-}" in
@@ -249,6 +331,6 @@ shell)
     fi
     ;;
 *)
-    die "usage: the-line-settings-helper hostname|timezone|ntp|time|charge-limit|face|face-pam|power-keys|addon|shell ..."
+    die "usage: the-line-settings-helper hostname|timezone|ntp|time|charge-limit|face|power-keys|shell ..., the-line-settings-admin face-pam|addon|firewall|remote-login|updates ..."
     ;;
 esac

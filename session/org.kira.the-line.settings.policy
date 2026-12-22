@@ -6,7 +6,7 @@
   <vendor>Kira Linux</vendor>
   <action id="org.kira.the-line.settings">
     <description>Change a system setting</description>
-    <message>Settings needs your password to change this computer's name, time, battery or face sign-in, or to install or remove an add-on.</message>
+    <message>Settings needs your password to change this computer's name, time, battery, faces or shell.</message>
     <icon_name>the-line-settings</icon_name>
     <defaults>
       <allow_any>no</allow_any>
@@ -15,5 +15,17 @@
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/the-line/the-line-settings-helper</annotate>
+  </action>
+  <action id="org.kira.the-line.admin">
+    <description>Install software, or change who can use this computer</description>
+    <message>Settings needs your password to install or remove software, or to change the firewall, remote login or face sign-in.</message>
+    <icon_name>the-line-settings</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <!-- never kept: while a password is, every program of the session can use it -->
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/the-line/the-line-settings-admin</annotate>
   </action>
 </policyconfig>

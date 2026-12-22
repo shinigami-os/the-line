@@ -6,7 +6,7 @@ import Quickshell
 // The settings app's sections, in the spine's order: read by the app (settings/services/Registry.qml) and by the
 // launcher, which offers "Settings › Network" when you type "wifi". A section's words are searched too.
 // `hidden`: the sections that are not on the spine, opened from their parent's page (Add-ons) and found by the searches:
-// Kagemusha's, and each add-on's that has settings (its manifest's `settings`, services/Addons.qml).
+// Kagemusha's, each add-on's that has settings (its manifest's `settings`, services/Addons.qml), and each tool's changelog.
 Singleton {
     id: root
 
@@ -28,12 +28,26 @@ Singleton {
         { id: "system", name: "System", keywords: "hostname name date time timezone clock specifications hardware kernel", plan: "Computer name, date and time, time zone, specifications" },
         { id: "addons", name: "Add-ons", keywords: "addon add-on extension plugin install remove rinne kagemusha kokuin", plan: "Install, remove and set up The Line's add-ons" },
         { id: "line", name: "The Line", keywords: "shell bar line levels clipboard voice", plan: "Level steps, clipboard history, Kira's voice" },
+        { id: "updates", name: "Updates", keywords: "update upgrade new version flux packages kernel base changelog what's new release notes", plan: "What there is to install, and what changed" },
         { id: "about", name: "About", keywords: "version credits author creator links github website", plan: "Version, what it runs on, who made it" }
     ]
 
-    readonly property var hidden: [
+    // Kira's own tools, each with its changelog: a page of its own under Updates. `addon`: only when it is installed.
+    readonly property var tools: [
+        { id: "the-line", name: "The Line", about: "This desktop: the line, its tiles and Settings" },
+        { id: "flux", name: "flux", about: "Installs and updates everything" },
+        { id: "base", name: "Kira base", about: "What starts the computer and keeps it running" },
+        { id: "kernel", name: "Shinigami", about: "Kira's Linux kernel" },
+        { id: "rinne", name: "Rinne", about: "Conway's Game of Life as a living wallpaper", addon: true },
+        { id: "kagemusha", name: "Kagemusha", about: "A decoy screen", addon: true },
+        { id: "kokuin", name: "Kokuin", about: "How this computer boots", addon: true }
+    ]
+
+    readonly property var hidden: tools.map(t => ({
+        id: "changes:" + t.id, name: "What's new in " + t.name, parent: "updates", keywords: "changelog", plan: t.about
+    })).concat([
         { id: "kagemusha", name: "Kagemusha", parent: "addons", keywords: "decoy screen bigger fake virtual resolution 2k 4k 5k evdi", plan: "A decoy screen: apps see a bigger one" }
-    ].concat(Addons.list.filter(m => m.settings).map(m => ({
+    ]).concat(Addons.list.filter(m => m.settings).map(m => ({
         id: "addon:" + m.id, name: m.name ?? m.id, parent: "addons", keywords: "addon " + (m.settings.keywords ?? ""), plan: m.about ?? ""
     })))
     readonly property var all: list.concat(hidden)

@@ -26,8 +26,8 @@ calendar, the launcher unfolds from the workspaces, the machine's state opens in
 fullscreen the tiles fold into the line and the line steps aside.
 
 Square corners, 1 px greys, one accent colour, one curve for every movement. Nothing is hidden behind a menu, and
-there is no telemetry: the one request The Line makes by itself is the public-address line of Settings › Network, and only
-while that page is open.
+there is no telemetry: The Line makes two requests by itself, each only when its page is open: the public address (Settings ›
+Network) and Kira's changelogs, read from GitHub (Settings › Updates).
 
 ## Install
 
@@ -133,7 +133,9 @@ and `session/the-line-app-theme --restore` puts it all back.
 displays (an arrangement map that snaps, resolution, scale, rotation, main screen; changes go back after 15 s unless
 kept), input, appearance, workspaces, shortcuts (yours, and The Line's own, moved or turned off; conflicts refused),
 power and idle (with a battery charge limit), notifications (do not disturb on a schedule), night light, storage, default
-apps, sign-in (howdy faces, fingerprint), system (name, time, time zone), and about.
+apps, sign-in (howdy faces, fingerprint), system (name, time, time zone), and about. On Kira, also the firewall and the
+remote login, and updates: what there is to install, one button that installs it, and what changed in each of Kira's tools, in
+plain words or with the technical details.
 
 **Lock and login.** The lock screen (`SUPER+L`, idle, before sleep): the line glides to the middle pulling the night over
 the screen, the time above it, the password typed as ticks on it, and unlocking runs the accent along it before it rises

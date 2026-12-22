@@ -38,17 +38,33 @@ Tile {
     // Which panel is open on this screen: "tr" quick settings, "tp" performance.
     readonly property string kind: UiState.isOpen(screenName, "tr") ? "tr" : (UiState.isOpen(screenName, "tp") ? "tp" : "")
 
-    onKindChanged: if (kind !== "tr") sub = ""
+    onKindChanged: {
+        if (kind !== "tr")
+            sub = "";
+        else
+            Updates.refresh();
+    }
 
     anchorSide: "right"
     // Rest width from the compact readings, so it doesn't follow the expansion while closing.
     restW: 12 + 36 + 10 + cpuR.compactWidth + 10 + swapR.compactWidth + 10 + ramR.compactWidth + (tempR.available ? 10 + tempR.compactWidth : 0)
         + 12 + 1 + 12 + netR.compactWidth + 10 + volR.compactWidth + (hasBattery ? 10 + batR.compactWidth : 0) + 12
     openW: kind === "tp" ? 460 : 400
-    // (the power modes' row, when there are modes, is 48 px more)
-    readonly property real quickH: 402 + (Power.modes.length > 0 ? 48 : 0)
+    // (the power modes' row, when there are modes, is 48 px more, and the updates' line 32)
+    readonly property real quickH: 402 + (Power.modes.length > 0 ? 48 : 0) + (Updates.label !== "" ? 32 : 0)
     openH: Theme.tileHeight + (kind === "tp" ? 12 + performance.implicitHeight + 12 : quickH)
     mode: kind !== "" ? "open" : "rest"
+
+    // Updates are waiting: a mark in the corner, over quick settings where they are.
+    Rectangle {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 5
+        visible: tile.kind === "" && Updates.label !== ""
+        width: 4
+        height: 4
+        color: Theme.accent
+    }
 
     // Top row: two groups of readings. The summary opens the performance dashboard, the status group opens
     // quick settings. While a panel is open, its group writes its readings out in full.

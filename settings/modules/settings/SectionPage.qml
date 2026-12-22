@@ -60,9 +60,9 @@ Item {
         }
     }
 
-    // What the system helper is doing, or why it didn't work (System, Sign-in, Power: the password prompts).
+    // What the system helper is doing, or why it didn't work (System, Sign-in, Power, Network: the password prompts).
     Text {
-        readonly property bool here: ["system", "signin", "power"].indexOf(page.sec.id) >= 0
+        readonly property bool here: ["system", "signin", "power", "network"].indexOf(page.sec.id) >= 0
         visible: here && (Sys.busy !== "" || Sys.error !== "")
         x: 28
         y: 60

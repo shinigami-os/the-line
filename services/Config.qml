@@ -62,6 +62,8 @@ Singleton {
     readonly property string iconTheme: adapter.iconTheme
     readonly property bool pulseFocusedOnly: adapter.pulseFocusedOnly
     readonly property bool clock12h: adapter.clock12h
+    readonly property var changelogSeen: adapter.changelogSeen
+    readonly property bool changelogTechnical: adapter.changelogTechnical
 
     // The time of day as the clock shows it: "13:49", or "1:49" with the 12-hour clock (meridiem() is then the am or pm that
     // goes with it; written out here, not Qt's AP, which follows the locale and may be "a.m." or empty).
@@ -383,6 +385,8 @@ Singleton {
             property bool nightScheduled: false             // night light on from nightFrom to nightTo
             property string nightFrom: "21:00"
             property string nightTo: "07:00"
+            property var changelogSeen: ({})                // { "flux": "26.12-12" }: the version of each tool whose changelog was read
+            property bool changelogTechnical: false         // the changelogs' technical side
             property string iconTheme: ""                   // other apps' icons; "" = Papirus-Dark, Papirus, … (session/the-line-app-theme)
         }
     }

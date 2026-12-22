@@ -335,7 +335,9 @@ install_files() {
         put 755 "$src/session/the-line-session" "$bin/the-line-session"
     fi
     # the helper polkit runs as root is a copy of its own, root's, even in dev mode (its path is in the polkit policy)
+    # and there twice: each name has its own polkit action (see the script)
     put 755 "$src/session/the-line-settings-helper" "$libexec/the-line-settings-helper"
+    put 755 "$src/session/the-line-settings-helper" "$libexec/the-line-settings-admin"
     put 644 "$src/session/the-line.desktop" "$share/wayland-sessions/the-line.desktop"
     put 644 "$src/session/the-line-settings.desktop" "$share/applications/the-line-settings.desktop"
     put 644 "$src/session/the-line-session.target" "$dest/usr/lib/systemd/user/the-line-session.target"

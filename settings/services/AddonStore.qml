@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Settings > Add-ons: the add-ons The Line knows (only these can be installed from here), whether each one is here and
-// its version, and installing or removing one: `the-line-settings-helper addon install|remove <id>` through pkexec,
+// its version, and installing or removing one: `the-line-settings-admin addon install|remove <id>` through pkexec,
 // which runs flux with the packages it knows for that id (never a name sent from here). Without flux (another
 // distribution) the page names the packages and the repo instead.
 Singleton {
@@ -20,7 +20,7 @@ Singleton {
           packages: ["kira-kokuin", "kira-kokuin-cli"], app: "kokuin", command: "kokuin", repo: "https://github.com/shinigami-os/kokuin" }
     ]
 
-    readonly property string helper: "/usr/libexec/the-line/the-line-settings-helper"
+    readonly property string admin: "/usr/libexec/the-line/the-line-settings-admin"
     property bool flux: false
     property var versions: ({})     // installed package -> version (flux list)
     property var commands: []       // the add-ons' commands found on the PATH
@@ -67,7 +67,7 @@ Singleton {
         // an add-on the shell runs lets go of its screens and files first
         if (what === "remove" && Addons.manifest(a.id))
             shellIpc(["addonUnload", a.id]);
-        work.command = ["pkexec", helper, "addon", what, a.id];
+        work.command = ["pkexec", admin, "addon", what, a.id];
         work.running = true;
     }
 

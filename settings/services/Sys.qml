@@ -7,11 +7,13 @@ import Quickshell.Io
 
 // Settings > System, Sign-in and the battery limit. Reading needs no password (the files are readable);
 // changing goes through session/the-line-settings-helper with pkexec: The Line's polkit dialog asks once,
-// then polkit keeps it for a few minutes (session/org.kira.the-line.settings.policy).
+// then polkit keeps it for a few minutes (session/org.kira.the-line.settings.policy). What opens the computer or decides who
+// signs in goes through `admin`, the same script under a name that asks every time.
 Singleton {
     id: root
 
     readonly property string helper: "/usr/libexec/the-line/the-line-settings-helper"   // root's own copy, named in the polkit policy
+    readonly property string admin: "/usr/libexec/the-line/the-line-settings-admin"
 
     property string hostname: "—"
     property string timezone: "—"
@@ -41,6 +43,11 @@ Singleton {
     // The login shell's name (zsh, fish, bash): what a new terminal runs
     property string shell: "—"
 
+    property bool hasFirewall: false
+    property bool firewall: false
+    property bool hasRemoteLogin: false
+    property bool remoteLogin: false
+
     property bool chargeSupported: false
     property int chargeLimit: 100
 
@@ -48,12 +55,12 @@ Singleton {
     property string error: ""
 
     // Writes through the helper. `what` is shown while it runs ("Looking at you…").
-    function run(args, what) {
+    function run(args, what, as) {
         if (helperProc.running)
             return;
         error = "";
         busy = what ?? "Asking for your password…";
-        helperProc.command = ["pkexec", helper].concat(args);
+        helperProc.command = ["pkexec", as ?? helper].concat(args);
         helperProc.running = true;
     }
 
@@ -67,7 +74,11 @@ Singleton {
         else if (key === "time")
             run(["time", value], "Setting the clock…");
         else if (key === "faceGreetd")
-            run(["face-pam", "greetd", value ? "on" : "off"]);
+            run(["face-pam", "greetd", value ? "on" : "off"], undefined, admin);
+        else if (key === "firewall")
+            run(["firewall", value ? "on" : "off"], undefined, admin);
+        else if (key === "remoteLogin")
+            run(["remote-login", value ? "on" : "off"], undefined, admin);
         else if (key === "chargeLimit")
             run(["charge-limit", String(value)]);
         else if (key === "lidAction")
@@ -150,6 +161,7 @@ Singleton {
             "echo memory=$(awk '/MemTotal/ { printf \"%.0f GB\", $2 / 1048576 }' /proc/meminfo)",
             "echo uptime=$(awk '{ d = int($1 / 86400); h = int($1 % 86400 / 3600); m = int($1 % 3600 / 60); if (d) printf \"%d d \", d; printf \"%d h %02d min\", h, m }' /proc/uptime)",
             "grep -q 'pam_howdy.so  # the-line' /etc/pam.d/greetd 2>/dev/null && echo facegreetd=1",
+            "for s in firewall sshd; do [ -d /etc/sv/$s ] && { [ -e /etc/sv/$s/down ] && echo $s=off || echo $s=on; }; done",
             "b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1); [ -n \"$b\" ] && [ -f \"$b/charge_control_end_threshold\" ] && echo charge=$(cat \"$b/charge_control_end_threshold\")",
             "echo model=$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\\n' ' ')",
             "echo gpu=$(lspci 2>/dev/null | grep -Ei 'vga|3d|display' | paste -sd '|')",
@@ -187,6 +199,10 @@ Singleton {
                 root.hyprsunset = v.sunset || "—";
                 root.os = (v.os || "—") + (v.release ? " " + v.release : "");
                 root.faceGreetd = v.facegreetd === "1";
+                root.hasFirewall = v.firewall !== undefined;
+                root.firewall = v.firewall === "on";
+                root.hasRemoteLogin = v.sshd !== undefined;
+                root.remoteLogin = v.sshd === "on";
                 root.chargeSupported = v.charge !== undefined;
                 root.chargeLimit = Number(v.charge) || 100;
                 const named = a => a === "lock" ? "lock" : a === "ignore" ? "nothing" : "sleep";

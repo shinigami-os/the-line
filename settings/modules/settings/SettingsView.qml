@@ -65,6 +65,7 @@ Item {
             if (Displays.pending) {
                 quitAfterKeep = true;
             } else {
+                readChanges();
                 Config.flush();
                 Qt.quit();
             }
@@ -94,7 +95,32 @@ Item {
             return;
         }
         open(from.parent);
-        rowIndex = Math.max(0, rows.findIndex(r => r.addon?.page === from.id));
+        rowIndex = Math.max(0, rows.findIndex(r => (r.page ?? r.addon?.page) === from.id));
+    }
+
+    // Reading a changelog, or leaving it
+    readonly property string onScreen: shown >= 0 ? Registry.sections[shown].id : ""
+    readonly property string changes: onScreen.startsWith("changes:") ? onScreen.slice(8) : ""
+    property string reading: ""
+    onChangesChanged: {
+        readChanges();
+        reading = changes;
+    }
+
+    // Read once it is left: the new releases keep their mark while you look at them.
+    function readChanges() {
+        if (reading !== "" && Changelogs.entries[reading])
+            Updates.seen(reading);
+    }
+    Binding {
+        target: Changelogs
+        property: "wanted"
+        value: view.onScreen === "updates" || view.changes !== ""
+    }
+    Binding {
+        target: Updater
+        property: "wanted"
+        value: view.onScreen === "updates"
     }
 
     Connections {
@@ -157,7 +183,7 @@ Item {
     Binding {
         target: Net
         property: "scanning"
-        value: view.shown >= 0 && Registry.sections[view.shown].id === "network"
+        value: view.onScreen === "network"
     }
 
     SequentialAnimation {
@@ -407,6 +433,16 @@ Item {
                 Behavior on color {
                     ColorAnimation { duration: Anim.hover }
                 }
+            }
+
+            // Updates: something to install, or to read about
+            Rectangle {
+                visible: tick.modelData.id === "updates" && Updates.label !== ""
+                x: name.x + name.implicitWidth * name.scale + 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: 5
+                height: 5
+                color: Theme.accent
             }
 
             HoverHandler {

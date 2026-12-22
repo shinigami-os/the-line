@@ -405,8 +405,62 @@ Column {
         }
     }
 
+    // Something to install, a restart that finishes it, or a changelog you haven't read: a click opens Settings there.
     PanelItem {
         order: 8
+        shown: panel.shown
+        visible: Updates.label !== ""
+        width: panel.width
+        height: 24
+
+        Rectangle {
+            anchors.fill: parent
+            color: updatesHover.hovered ? Theme.surface2 : "transparent"
+
+            Behavior on color {
+                ColorAnimation { duration: Anim.hover }
+            }
+        }
+        Text {
+            x: 4
+            anchors.verticalCenter: parent.verticalCenter
+            text: "updates"
+            font.family: Theme.fontMono
+            font.pixelSize: 11
+            color: Theme.muted
+        }
+        Text {
+            x: 94
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: Updates.label
+            font.family: Theme.fontUi
+            font.pixelSize: 12
+            color: Theme.text
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            text: "›"
+            font.family: Theme.fontMono
+            font.pixelSize: 14
+            color: updatesHover.hovered ? Theme.accent : Theme.muted
+        }
+        HoverHandler {
+            id: updatesHover
+            cursorShape: Qt.PointingHandCursor
+        }
+        TapHandler {
+            onTapped: {
+                Quickshell.execDetached([Config.session("the-line-settings"), "updates"]);
+                UiState.toggle(panel.status.screenName, "tr");
+            }
+        }
+    }
+
+    PanelItem {
+        order: 9
         shown: panel.shown
         width: panel.width
         height: 20

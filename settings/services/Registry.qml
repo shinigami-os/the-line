@@ -39,7 +39,8 @@ Singleton {
         chargeLimit: "ChargeLimit.qml", appKeys: "AppKeys.qml", lineKeys: "LineKeys.qml", displayMap: "DisplayMap.qml",
         displayModes: "DisplayModes.qml", mirror: "MirrorChoice.qml", kbLayout: "LayoutPicker.qml", aboutCard: "AboutCard.qml",
         disks: "DiskList.qml", homeUsage: "HomeUsage.qml", defaultApp: "DefaultApp.qml", mutedApps: "MutedApps.qml",
-        iconTheme: "IconThemePicker.qml", audioTest: "AudioTest.qml", addonEntry: "AddonEntry.qml"
+        iconTheme: "IconThemePicker.qml", audioTest: "AudioTest.qml", addonEntry: "AddonEntry.qml",
+        updates: "UpdatesEntry.qml", changelogEntry: "ChangelogEntry.qml", changelogRelease: "ChangelogRelease.qml"
     })
 
     function isCustom(setting) {
@@ -49,7 +50,7 @@ Singleton {
     function backend(setting) {
         return setting.source === "net" ? Net : setting.source === "bt" ? Bt : setting.source === "sound" ? Sound
             : setting.source === "sys" ? Sys : setting.source === "displays" ? Displays
-            : setting.source === "kage" ? Kage
+            : setting.source === "kage" ? Kage : setting.source === "updates" ? Updater
             : setting.source?.startsWith("addon:") ? Addons.settingsOf(setting.source.slice(6)) : null;
     }
 
@@ -63,13 +64,23 @@ Singleton {
         return out;
     }
 
-    // Every row: The Line's own, the Add-ons page's (one per known add-on), and each add-on's page.
-    readonly property var settings: own.concat(AddonStore.known.map(a => ({
+    // Every row: The Line's own (`when` false: nothing here it could set), the Add-ons page's (one per known add-on), each
+    // add-on's page, and the changelogs' (one per tool under Updates, then its page: one per release).
+    readonly property var settings: own.filter(s => s.when !== false).concat(AddonStore.known.map(a => ({
         section: "addons", group: "Add-ons", key: "addon-" + a.id, kind: "addonEntry", label: a.name, sub: a.about,
         keywords: "addon add-on install remove " + a.packages.join(" "), addon: a
     }))).concat(Addons.list.filter(m => m.settings).reduce((all, m) => all.concat((Addons.settingsOf(m.id)?.rows ?? []).map(r => Object.assign({
         section: "addon:" + m.id, source: "addon:" + m.id, keywords: "", sub: "", addonId: m.id
-    }, r))), []))
+    }, r))), [])).concat(Changelogs.tools.map(t => ({
+        section: "updates", group: "What's new", key: "changes-" + t.id, kind: "changelogEntry", label: t.name, sub: t.about,
+        keywords: "changelog what's new changes version", tool: t.id, page: "changes:" + t.id
+    }))).concat(Changelogs.tools.reduce((all, t) => all.concat([{
+        section: "changes:" + t.id, group: "How it is told", key: "changelogTechnical", kind: "toggle", label: "Technical details",
+        sub: "Off: what it changes for you · on: what was done", keywords: "changelog details technical developer"
+    }], (Changelogs.entries[t.id] ?? []).map((e, i) => ({
+        section: "changes:" + t.id, group: "Releases", key: "release-" + t.id + "-" + i, kind: "changelogRelease", bare: true,
+        label: t.name + " " + (e.release ?? e.date), sub: "", keywords: "changelog " + e.date, tool: t.id, entry: e
+    }))), []))
 
     readonly property var own: [
         { section: "storage", group: "Disks", key: "disks", kind: "disks", label: "Disks",
@@ -203,6 +214,11 @@ Singleton {
         { section: "system", group: "Specifications", source: "sys", key: "kernel", kind: "info", label: "Kernel", sub: "", keywords: "kernel linux version shinigami" },
         { section: "system", group: "Specifications", source: "sys", key: "uptime", kind: "info", label: "Running for", sub: "Since the last start", keywords: "uptime" },
 
+        { section: "updates", group: "Updates", key: "updates", kind: "updates", label: "This computer",
+          sub: "Every app and package, flux, the base and the kernel", keywords: "update upgrade install flux packages kernel base look check" },
+        { section: "updates", group: "Updates", source: "updates", key: "daily", kind: "toggle", label: "Look for updates every day", when: Updater.canDaily,
+          sub: "Only looks: nothing is installed without you", keywords: "automatic daily check update" },
+
         { section: "about", group: "The Line", key: "aboutCard", kind: "aboutCard", label: "The Line", bare: true,
           sub: "A desktop shell for Hyprland, made with Quickshell", keywords: "version shell" },
         { section: "about", group: "The Line", source: "sys", key: "os", kind: "info", label: "Running on", sub: "The system under it", keywords: "os distribution kira linux release" },
@@ -230,6 +246,11 @@ Singleton {
           sub: "On the local network", keywords: "ip address local lan" },
         { section: "network", group: "This computer", source: "net", key: "publicAddress", kind: "info", label: "Public IP address",
           sub: "As the internet sees you · asked to api.ipify.org while this page is open", keywords: "ip address public external wan internet outside" },
+
+        { section: "network", group: "Who can reach this computer", source: "sys", key: "firewall", kind: "toggle", label: "Firewall", when: Sys.hasFirewall,
+          sub: "On: other devices only reach what you turned on, like the remote login", keywords: "firewall nftables ports security block incoming protection" },
+        { section: "network", group: "Who can reach this computer", source: "sys", key: "remoteLogin", kind: "toggle", label: "Remote login", when: Sys.hasRemoteLogin,
+          sub: "Anyone on your network with your password can open a session from another computer (SSH)", keywords: "ssh sshd remote login server security openssh" },
 
         { section: "bluetooth", group: "Bluetooth", source: "bt", key: "enabled", kind: "toggle", label: "Bluetooth",
           sub: "The adapter's power", keywords: "on off radio" },
