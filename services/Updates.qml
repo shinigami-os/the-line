@@ -37,9 +37,8 @@ Singleton {
     function startAsRead() {
         if (!Config.loadedOnce)
             return;
-        const fresh = Object.keys(versions).filter(id => Config.changelogSeen[id] === undefined);
-        if (fresh.length > 0)
-            Config.set("changelogSeen", Object.assign({}, Config.changelogSeen, Object.fromEntries(fresh.map(id => [id, versions[id]]))));
+        if (Object.keys(versions).some(id => Config.changelogSeen[id] === undefined))
+            Config.set("changelogSeen", Object.assign({}, versions, Config.changelogSeen));
     }
     onVersionsChanged: startAsRead()
 
