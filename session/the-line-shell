@@ -8,7 +8,8 @@ since=$(date +%s)
 while :; do
     # The basic render loop: with Qt's threaded default, an animation in one window (a hover, a panel, the clock)
     # made every other window of the shell redraw too, on every screen: the compositor then recomposited them all.
-    QT_QPA_PLATFORM=wayland QSG_RENDER_LOOP=basic qs -p "$dir"
+    # Transient images: a picture's copy in memory goes once the GPU has it, a whole screen of pixels for each wallpaper.
+    QT_QPA_PLATFORM=wayland QSG_RENDER_LOOP=basic QSG_TRANSIENT_IMAGES=1 qs -p "$dir"
     code=$?
     [ "$code" -lt 128 ] && exit "$code"   # quit normally (not killed by a signal)
     now=$(date +%s)
