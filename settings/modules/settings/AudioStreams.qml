@@ -73,7 +73,7 @@ Item {
                 name: Sound.appName(modelData)
                 detail: modelData.properties["media.name"] ?? ""
                 under: streams.active && streams.cursor === index
-                onEntered: if (streams.active) streams.cursor = index
+                onEntered: streams.cursor = index
                 onClicked: {
                     streams.picked();
                     streams.cursor = index;

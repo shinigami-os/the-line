@@ -200,7 +200,8 @@ Item {
 
                 HoverHandler {
                     cursorShape: Qt.PointingHandCursor
-                    onHoveredChanged: if (hovered && Registry.hoverPicks()) picker.cursor = thumb.index
+                    readonly property bool pointed: hovered && Registry.mouse
+                    onPointedChanged: if (pointed) picker.cursor = thumb.index
                 }
                 TapHandler {
                     onTapped: {

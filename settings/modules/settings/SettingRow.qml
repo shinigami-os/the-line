@@ -11,6 +11,7 @@ Rectangle {
 
     required property var setting
     property bool selected: false
+    property bool follows: true       // the mouse can select it by passing over it
     readonly property var value: Registry.value(setting)
     readonly property bool custom: Registry.isCustom(setting)
 
@@ -25,6 +26,9 @@ Rectangle {
     // when its lines aren't 34 px): the view keeps that line in view. -1: nothing to follow.
     readonly property real cursorY: custom && body.item && body.item.cursorY !== undefined && body.item.cursorY >= 0 ? body.y + body.item.cursorY : -1
     readonly property real cursorH: custom && body.item && body.item.cursorH !== undefined ? body.item.cursorH : 34
+
+    // a list is open in it
+    readonly property bool busy: custom && body.item !== null && body.item.open === true
 
     // `bare`: a custom row that draws its own title (About's card): no label over it
     readonly property bool bare: setting.bare === true
@@ -48,7 +52,9 @@ Rectangle {
     }
 
     HoverHandler {
-        onHoveredChanged: if (hovered && !row.custom && Registry.hoverPicks()) row.picked()
+        readonly property bool pointed: hovered && row.follows && Registry.mouse
+
+        onPointedChanged: if (pointed) row.picked()
     }
     TapHandler {
         onTapped: {

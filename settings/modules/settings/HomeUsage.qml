@@ -48,7 +48,7 @@ Item {
             name: Disks.measuring ? "Measuring…" : Disks.measured ? "Measure again" : "Measure your home"
             detail: Disks.measured ? Disks.size(Disks.homeSize) + " in all" : "reads every file once: a few seconds"
             under: usage.active && usage.cursor === 0
-            onEntered: if (usage.active) usage.cursor = 0
+            onEntered: usage.cursor = 0
             onClicked: {
                 usage.picked();
                 usage.cursor = 0;
@@ -69,7 +69,7 @@ Item {
                 name: modelData.name
                 trailing: Disks.size(modelData.size)
                 under: usage.active && usage.cursor === index + 1
-                onEntered: if (usage.active) usage.cursor = index + 1
+                onEntered: usage.cursor = index + 1
                 onClicked: {
                     usage.picked();
                     usage.cursor = index + 1;

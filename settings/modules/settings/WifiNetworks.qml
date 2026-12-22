@@ -88,7 +88,7 @@ Item {
                     entry.modelData.secure ? "secured" : "open"].filter(t => t !== "").join("  ·  ")
                 lit: entry.modelData.active
                 under: wifi.active && wifi.cursor === entry.index
-                onEntered: if (wifi.active) wifi.cursor = entry.index
+                onEntered: wifi.cursor = entry.index
                 onClicked: {
                     wifi.picked();
                     wifi.cursor = entry.index;

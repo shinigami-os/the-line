@@ -175,6 +175,11 @@ Item {
             view: flick
         }
 
+        function bring(y) {
+            Registry.mouse = false;
+            wheelScroll.glideTo(y);
+        }
+
         // Keeps the selected row in view; a row taller than the view keeps its own cursor's line in view.
         function reveal(item) {
             const row = settingsView.currentRow;
@@ -185,9 +190,9 @@ Item {
             const top = item.y;
             const bottom = item.y + item.height;
             if (top < contentY)
-                wheelScroll.glideTo(Math.max(0, top - 30));
+                bring(Math.max(0, top - 30));
             else if (bottom > contentY + height)
-                wheelScroll.glideTo(bottom - height + 8);
+                bring(bottom - height + 8);
         }
 
         // Inside a tall row: its own cursor's line stays in view.
@@ -197,21 +202,24 @@ Item {
                 return;
             const top = row.mapToItem(list, 0, row.cursorY).y;
             if (top < contentY + 20)
-                wheelScroll.glideTo(Math.max(0, top - 40));
+                bring(Math.max(0, top - 40));
             else if (top + row.cursorH > contentY + height - 8)
-                wheelScroll.glideTo(Math.min(list.implicitHeight - height, top + row.cursorH - height + 40));
+                bring(Math.min(list.implicitHeight - height, top + row.cursorH - height + 40));
         }
 
         Connections {
             target: settingsView.currentRow
 
+            // the mouse is already on what it selects: the page stays still
             // later: the cursor's height and the row's own are updated in the same turn
             function onCursorYChanged() {
-                Qt.callLater(flick.follow);
+                if (!Registry.mouse)
+                    Qt.callLater(flick.follow);
             }
             // what opens under the cursor (a field and what it finds) comes into view too
             function onCursorHChanged() {
-                Qt.callLater(flick.follow);
+                if (!Registry.mouse)
+                    Qt.callLater(flick.follow);
             }
         }
 
@@ -238,7 +246,8 @@ Item {
                     onSelectedChanged: {
                         if (selected) {
                             settingsView.currentRow = rowLoader.item;
-                            flick.reveal(entry);
+                            if (!Registry.mouse)
+                                flick.reveal(entry);
                         }
                     }
 
@@ -276,6 +285,7 @@ Item {
                             width: entry.width
                             setting: entry.modelData.setting
                             selected: entry.selected
+                            follows: settingsView.contentShown && !settingsView.held
                             onRefocus: keySink.forceActiveFocus()
                             onPicked: {
                                 if (settingsView.area === "search")

@@ -66,7 +66,7 @@ Item {
                 trailingColor: Theme.accent
                 lit: modelData === devices.current
                 under: devices.active && devices.cursor === index
-                onEntered: if (devices.active) devices.cursor = index
+                onEntered: devices.cursor = index
                 onClicked: {
                     devices.picked();
                     devices.cursor = index;

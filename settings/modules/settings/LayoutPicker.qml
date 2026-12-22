@@ -159,7 +159,7 @@ Item {
                 detail: modelData.layout + (modelData.variant ? ":" + modelData.variant : "")
                 lit: index === 0
                 under: picker.active && picker.cursor === index
-                onEntered: if (picker.active) picker.cursor = index
+                onEntered: picker.cursor = index
                 onClicked: {
                     picker.picked();
                     picker.first(index);
@@ -192,7 +192,7 @@ Item {
             name: picker.chosen.length === 0 ? "The console's (" + picker.consoleLayout + ")" : "Add a layout"
             detail: picker.chosen.length === 0 ? "↵ choose others" : ""
             under: picker.active && picker.cursor === picker.chosen.length
-            onEntered: if (picker.active) picker.cursor = picker.chosen.length
+            onEntered: picker.cursor = picker.chosen.length
             onClicked: {
                 picker.picked();
                 picker.start();

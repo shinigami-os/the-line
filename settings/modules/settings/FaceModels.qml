@@ -76,7 +76,7 @@ Item {
                 detail: "recorded " + new Date(modelData.time * 1000).toLocaleDateString(Qt.locale(), "d MMMM yyyy")
                 trailing: faces.active && faces.cursor === index ? "Delete removes it" : ""
                 under: faces.active && faces.cursor === index
-                onEntered: if (faces.active) faces.cursor = index
+                onEntered: faces.cursor = index
                 onClicked: {
                     faces.picked();
                     faces.cursor = index;
@@ -89,7 +89,7 @@ Item {
             name: faces.list.length === 0 ? "+ add your face" : "+ add a face"
             detail: faces.list.length === 0 ? "none yet: it looks at you through the camera for a few seconds" : "in other light, with or without glasses"
             under: faces.active && faces.cursor === faces.list.length
-            onEntered: if (faces.active) faces.cursor = faces.list.length
+            onEntered: faces.cursor = faces.list.length
             onClicked: {
                 faces.picked();
                 faces.cursor = faces.list.length;

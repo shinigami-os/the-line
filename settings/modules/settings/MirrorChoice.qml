@@ -56,7 +56,7 @@ Item {
                 detail: mirrors.list.length === 1 ? "no other screen to mirror" : (modelData.detail ?? "")
                 lit: modelData.value === (mirrors.current?.mirror ?? "")
                 under: mirrors.active && mirrors.cursor === index
-                onEntered: if (mirrors.active) mirrors.cursor = index
+                onEntered: mirrors.cursor = index
                 onClicked: {
                     mirrors.picked();
                     mirrors.cursor = index;

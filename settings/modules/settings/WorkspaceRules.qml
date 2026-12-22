@@ -230,7 +230,8 @@ Item {
                 }
 
                 HoverHandler {
-                    onHoveredChanged: if (hovered && rules.active && Registry.hoverPicks()) rules.cursor = line.index
+                    readonly property bool pointed: hovered && Registry.mouse
+                    onPointedChanged: if (pointed) rules.cursor = line.index
                 }
             }
         }
@@ -255,7 +256,8 @@ Item {
             }
             HoverHandler {
                 cursorShape: Qt.PointingHandCursor
-                onHoveredChanged: if (hovered && rules.active && Registry.hoverPicks()) rules.cursor = rules.list.length
+                readonly property bool pointed: hovered && Registry.mouse
+                onPointedChanged: if (pointed) rules.cursor = rules.list.length
             }
             TapHandler {
                 onTapped: {
@@ -328,7 +330,8 @@ Item {
                     color: Theme.muted
                 }
                 HoverHandler {
-                    onHoveredChanged: if (hovered && Registry.hoverPicks()) rules.pick = match.index
+                    readonly property bool pointed: hovered && Registry.mouse
+                    onPointedChanged: if (pointed) rules.pick = match.index
                 }
                 TapHandler {
                     onTapped: rules.add(match.modelData)

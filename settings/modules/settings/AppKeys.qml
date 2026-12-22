@@ -145,7 +145,7 @@ Item {
                 name: modelData.name
                 detail: modelData.command
                 under: apps.active && apps.cursor === index
-                onEntered: if (apps.active && apps.listening < 0) apps.cursor = index
+                onEntered: if (apps.listening < 0) apps.cursor = index
                 onClicked: {
                     apps.picked();
                     apps.cursor = index;
@@ -197,7 +197,7 @@ Item {
             name: apps.adding ? apps.adding.name : "+ add an app key"
             detail: apps.adding ? apps.adding.command : "type its name, then press its keys"
             under: apps.active && apps.cursor === apps.list.length
-            onEntered: if (apps.active && apps.listening < 0) apps.cursor = apps.list.length
+            onEntered: if (apps.listening < 0) apps.cursor = apps.list.length
             onClicked: {
                 apps.picked();
                 apps.cursor = apps.list.length;

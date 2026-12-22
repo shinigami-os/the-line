@@ -109,7 +109,8 @@ Item {
                 }
 
                 HoverHandler {
-                    onHoveredChanged: if (hovered && Registry.hoverPicks()) settingsView.resultIndex = result.index
+                    readonly property bool pointed: hovered && Registry.mouse
+                    onPointedChanged: if (pointed) settingsView.resultIndex = result.index
                 }
                 TapHandler {
                     onTapped: settingsView.jump(result.modelData)

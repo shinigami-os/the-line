@@ -351,13 +351,9 @@ Singleton {
         value: m, label: m === 0 ? "never" : m < 60 ? m + " min" : (m / 60) + " h"
     }))
 
-    // Hovering selects a row, but not right after a key: a list scrolled by the keyboard slides rows under a still
-    // pointer, and they would take the selection back.
-    property real keyAt: 0
-
-    function hoverPicks() {
-        return Date.now() - keyAt > Math.max(500, Anim.base + 400);   // longer than the list's scroll, at any speed
-    }
+    // Which of the two drives the selection: the mouse once it really moves or scrolls, the keyboard from a key or a click
+    // on. Rows that slide or open under a still pointer don't take the selection.
+    property bool mouse: false
 
     function section(id) {
         return sections.find(s => s.id === id) ?? null;

@@ -36,8 +36,7 @@ MouseArea {
             wheel.accepted = false;
             return;
         }
-        // rows passing under a still pointer must not select themselves and pull the page back
-        Registry.keyAt = Date.now();
+        Registry.mouse = true;
         if (notch) {
             glideTo(to);
         } else {

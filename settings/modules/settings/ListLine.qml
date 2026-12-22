@@ -84,8 +84,10 @@ Item {
     }
 
     HoverHandler {
+        readonly property bool pointed: hovered && Registry.mouse
+
         cursorShape: Qt.PointingHandCursor
-        onHoveredChanged: if (hovered && Registry.hoverPicks()) line.entered()
+        onPointedChanged: if (pointed) line.entered()
     }
     TapHandler {
         onTapped: line.clicked()

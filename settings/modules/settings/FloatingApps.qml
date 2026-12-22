@@ -180,7 +180,8 @@ Item {
                     }
                 }
                 HoverHandler {
-                    onHoveredChanged: if (hovered && floating.active && Registry.hoverPicks()) floating.cursor = line.index
+                    readonly property bool pointed: hovered && Registry.mouse
+                    onPointedChanged: if (pointed) floating.cursor = line.index
                 }
             }
         }

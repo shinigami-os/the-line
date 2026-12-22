@@ -85,7 +85,7 @@ Item {
                 trailing: isMuted ? "muted" : "shows"
                 trailingColor: isMuted ? Theme.accent : Theme.muted
                 under: apps.active && apps.cursor === index
-                onEntered: if (apps.active) apps.cursor = index
+                onEntered: apps.cursor = index
                 onClicked: {
                     apps.picked();
                     apps.cursor = index;

@@ -195,8 +195,39 @@ Item {
         ScriptAction { script: view.shown = view.target }
         PauseAnimation { duration: Anim.d(60) }
         NumberAnimation { target: view; property: "grow"; to: 1; duration: Anim.panel; easing.type: Anim.easing }
-        ScriptAction { script: view.contentShown = true }
+        ScriptAction {
+            script: {
+                Registry.mouse = false;
+                view.contentShown = true;
+            }
+        }
     }
+
+    // ------------------------------------------------------------------ the mouse
+
+    HoverHandler {
+        property point last
+
+        onPointChanged: {
+            const at = point.scenePosition;
+            if (at.x === last.x && at.y === last.y)
+                return;
+            last = at;
+            Registry.mouse = true;
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        z: 1
+
+        PointHandler {
+            onActiveChanged: if (active) Registry.mouse = false
+        }
+    }
+
+    // A text being typed, a key being recorded, an open list: they keep their row.
+    readonly property bool held: !keys.focus || Binds.capturing || currentRow?.busy === true
 
     // ------------------------------------------------------------------ keyboard
 
@@ -205,7 +236,7 @@ Item {
 
         focus: true
         Keys.onPressed: event => {
-            Registry.keyAt = Date.now();
+            Registry.mouse = false;
             const k = event.key;
             // Apply the screens? Enter applies, Delete doesn't, Esc stays on the page.
             if (view.askApply !== null) {
@@ -339,6 +370,7 @@ Item {
             onTextChanged: {
                 if (view.area !== "search")
                     return;
+                Registry.mouse = false;
                 if (text === "")
                     view.endSearch();
                 else {
@@ -347,7 +379,7 @@ Item {
                 }
             }
             onMoved: (dx, dy) => {
-                Registry.keyAt = Date.now();
+                Registry.mouse = false;
                 if (dy !== 0 && view.results.length > 0)
                     view.resultIndex = (view.resultIndex + dy + view.results.length) % view.results.length;
             }

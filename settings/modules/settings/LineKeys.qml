@@ -140,7 +140,7 @@ Item {
                     detail: entry.listeningHere ? "" : entry.modelData.off ? "off" : entry.modelData.moved ? "was " + Binds.caps(entry.modelData.original).join(" + ") : ""
                     under: entry.under
                     lit: entry.modelData.moved
-                    onEntered: if (list.active && list.listening === "") list.cursor = entry.index
+                    onEntered: if (list.listening === "") list.cursor = entry.index
                     onClicked: {
                         list.picked();
                         list.cursor = entry.index;

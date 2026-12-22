@@ -88,7 +88,7 @@ Item {
                 trailingColor: modelData.connected ? Theme.accent : Theme.muted
                 lit: modelData.connected
                 under: bt.active && bt.cursor === index
-                onEntered: if (bt.active) bt.cursor = index
+                onEntered: bt.cursor = index
                 onClicked: {
                     bt.picked();
                     bt.cursor = index;
