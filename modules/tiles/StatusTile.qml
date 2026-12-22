@@ -41,8 +41,10 @@ Tile {
     onKindChanged: {
         if (kind !== "tr")
             sub = "";
-        else
+        else {
             Updates.refresh();
+            Brightness.refresh();
+        }
     }
 
     anchorSide: "right"

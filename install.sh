@@ -82,6 +82,7 @@ matugen       an accent taken from the wallpaper
 mpv           thumbnails of video wallpapers"
 
 optional="hyprsunset   night light
+ddcutil       the brightness of external monitors
 hyprpicker    the colour picker
 flameshot     screenshots with annotations
 wf-recorder   screen recording

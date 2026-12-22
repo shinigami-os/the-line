@@ -192,15 +192,15 @@ Column {
             x: 94
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 94 - 44
-            value: Brightness.value
-            onMoved: v => Brightness.set(v)
+            value: Brightness.level(status.screenName)
+            onMoved: v => Brightness.set(status.screenName, v)
         }
         Text {
             anchors.right: parent.right
             anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: Math.round(Brightness.value * 100)
+            text: Math.round(Brightness.level(status.screenName) * 100)
             font.family: Theme.fontMono
             font.pixelSize: 12
             color: Theme.text
