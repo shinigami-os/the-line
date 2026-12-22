@@ -163,55 +163,16 @@ CenterDialog {
                 anchors.right: parent.right
                 spacing: 8
 
-                Repeater {
-                    model: [{ label: "Cancel", key: "Esc", main: false }, { label: "Authenticate", key: "↵", main: true }]
-
-                    Rectangle {
-                        id: button
-
-                        required property var modelData
-
-                        width: row.implicitWidth + 24
-                        height: 36
-                        color: hover.hovered ? Theme.surface2 : "transparent"
-                        border.width: 1
-                        border.color: button.modelData.main ? Theme.accent : Theme.borderStrong
-
-                        Behavior on color {
-                            ColorAnimation { duration: Anim.hover }
-                        }
-
-                        Row {
-                            id: row
-                            anchors.centerIn: parent
-                            spacing: 8
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: button.modelData.label
-                                font.family: Theme.fontUi
-                                font.pixelSize: 13
-                                font.weight: Font.Medium
-                                color: Theme.text
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: button.modelData.key
-                                font.family: Theme.fontMono
-                                font.pixelSize: 11
-                                color: Theme.muted
-                            }
-                        }
-
-                        HoverHandler {
-                            id: hover
-                        }
-                        TapHandler {
-                            onTapped: button.modelData.main ? Polkit.submit(password.text) : Polkit.cancel()
-                        }
-                    }
+                DialogButton {
+                    label: "Cancel"
+                    key: "Esc"
+                    onClicked: Polkit.cancel()
+                }
+                DialogButton {
+                    label: "Authenticate"
+                    key: "↵"
+                    main: true
+                    onClicked: Polkit.submit(password.text)
                 }
             }
         }

@@ -20,8 +20,9 @@ Scope {
     readonly property bool panelHere: UiState.openScreen === screenName && UiState.openPanel !== ""
     // A panel open on any screen: a click on this one closes it too.
     readonly property bool panelAnywhere: UiState.openPanel !== ""
+    readonly property bool bluetoothHere: BluetoothAsk.active && BluetoothAsk.screen === screenName
     // A dialog from the line (polkit) is open on this screen: it takes the keyboard and every click.
-    readonly property bool dialogHere: (Polkit.active && Polkit.screen === screenName) || UiState.sheetScreen === screenName
+    readonly property bool dialogHere: (Polkit.active && Polkit.screen === screenName) || bluetoothHere || UiState.sheetScreen === screenName
         || UiState.powerScreen === screenName || UiState.clipScreen === screenName || UiState.emojiScreen === screenName
         || UiState.appsScreen === screenName || UiState.wallScreen === screenName
     // The welcome story: on every screen it runs on (all of them on a first login), and on its own screen the story
@@ -288,8 +289,8 @@ Scope {
         // Same as the launcher and the overview of Sleex: while a panel or a dialog is open here, the surface holds the
         // keyboard and the clicks; a click anywhere else (another screen) ends it, and closes the panel.
         // A click elsewhere ends the grab: a panel closes, and so does a dialog (it would be left without a keyboard, and
-        // without Esc). The password dialog (polkit) must stay: it takes the grab again, by turning `active` off and on
-        // (the grab is over, but `active` is still true, so nothing else would ever ask for it again).
+        // without Esc). The password dialog (polkit) and the Bluetooth one must stay: they take the grab again, by turning
+        // `active` off and on (the grab is over, but `active` is still true, so nothing else would ever ask for it again).
         HyprlandFocusGrab {
             windows: [win]
             active: root.keysHere && !root.storyHere && !regrab.running
@@ -298,7 +299,7 @@ Scope {
                     Sleeve.close();
                 else if (root.panelHere)
                     UiState.close();
-                else if (Polkit.active && Polkit.screen === root.screenName)
+                else if ((Polkit.active && Polkit.screen === root.screenName) || root.bluetoothHere)
                     regrab.start();
                 else if (root.dialogHere)
                     UiState.closeDialogs(root.screenName);
@@ -611,6 +612,15 @@ Scope {
                 sourceComponent: WallpaperStrip {
                     screenName: root.screenName
                     open: wallStrip.open
+                }
+            }
+
+            OnFirstUse {
+                id: bluetoothPart
+                anchors.fill: safe
+                wanted: root.bluetoothHere
+                sourceComponent: BluetoothDialog {
+                    open: bluetoothPart.open
                 }
             }
 
