@@ -202,7 +202,7 @@ Singleton {
         // Out of the submap in 15 s whatever happens to the app; then a bind works again. Only the watchdog of the capture
         // going now: an earlier one would end this one in the middle, and the combo pressed would run its old bind.
         const token = String(Date.now());
-        Quickshell.execDetached(["sh", "-c", "f=\"${XDG_RUNTIME_DIR:-/tmp}/the-line-capture\"; printf '%s' \"$1\" > \"$f\"; sleep 15; "
+        Quickshell.execDetached(["sh", "-c", "f=\"$XDG_RUNTIME_DIR/the-line-capture\"; printf '%s' \"$1\" > \"$f\"; sleep 15; "
             + "[ \"$(cat \"$f\" 2>/dev/null)\" = \"$1\" ] && [ \"$(hyprctl submap)\" = the-line-keys ] && hyprctl dispatch 'hl.dsp.submap(\"reset\")'", "sh", token]);
         captureLimit.restart();
     }
@@ -212,7 +212,7 @@ Singleton {
             return;
         capturing = false;
         captureLimit.stop();
-        Quickshell.execDetached(["rm", "-f", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line-capture"]);
+        Quickshell.execDetached(["rm", "-f", Quickshell.env("XDG_RUNTIME_DIR") + "/the-line-capture"]);
         HyprIpc.send("dispatch hl.dsp.submap(\"reset\")");
     }
 

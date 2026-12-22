@@ -16,7 +16,7 @@ Singleton {
     readonly property var bars: cava.bars
     readonly property bool installed: which.found
 
-    readonly property string stateDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line"
+    readonly property string stateDir: Quickshell.env("XDG_RUNTIME_DIR") + "/the-line"
     readonly property string stateFile: stateDir + "/visualiser"
     readonly property string confFile: stateDir + "/cava.conf"
 

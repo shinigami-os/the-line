@@ -24,7 +24,7 @@ Singleton {
     id: root
 
     readonly property string workspace: "special:the-line-sleeve"
-    readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line-sleeve.json"
+    readonly property string statePath: Quickshell.env("XDG_RUNTIME_DIR") + "/the-line-sleeve.json"
 
     // Put away, oldest first. A window: { address (no 0x), cls, title, x, y, w, h, screen } (x, y on that screen,
     // top-left). A file: { kind: "file", id, name, path (in fileDir), source, bytes (-1 for a folder), link, gone, pending }.
@@ -32,7 +32,7 @@ Singleton {
     readonly property var windows: items.filter(it => it.kind !== "file")
     readonly property var files: items.filter(it => it.kind === "file").reverse()   // newest first
 
-    readonly property string fileDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line/sleeve"
+    readonly property string fileDir: Quickshell.env("XDG_RUNTIME_DIR") + "/the-line/sleeve"
     readonly property real copyLimit: 64 * 1024 * 1024
 
     // The container: the screen it is open on ("" when closed), how ("hold": letting go of the key picks; "tap": open

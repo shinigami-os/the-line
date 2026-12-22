@@ -18,7 +18,7 @@ Singleton {
 
     FileView {
         id: file
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/the-line-clock"
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/the-line-clock"
         printErrors: false
         onLoaded: root.binary = text().trim() === "binary"
     }
