@@ -21,12 +21,19 @@ Singleton {
         return monitors[screen]?.value ?? value;
     }
 
+    // Until a level is read, a key would count from 0, and one meant for an external monitor would go to the panel.
+    function known(screen) {
+        return !!monitors[screen] || (reader.available && (panelName.test(screen) || probed === externals));
+    }
+
     function set(screen, level) {
         const v = Math.max(0.01, Math.min(1, level));
         if (monitors[screen]) {
             setMonitor(screen, v);
             return;
         }
+        if (!known(screen))
+            return;
         value = v;
         reader.expect(v);
         apply(v);
@@ -48,6 +55,8 @@ Singleton {
 
     function step(direction) {
         const screen = Hyprland.focusedMonitor?.name ?? "";
+        if (!known(screen))
+            return;
         set(screen, level(screen) + direction * Config.levelStep / 100);
         LineState.showGauge("bri", level(screen));
     }
@@ -106,10 +115,14 @@ Singleton {
     // change it too, and it tells nobody).
     readonly property string externals: Quickshell.screens.map(s => s.name).filter(n => !panelName.test(n)).join(" ")
     onExternalsChanged: settle.restart()
+    property string probing: ""
+    property string probed: ""   // the external screens of the last look
 
     function refresh() {
-        if (externals !== "" && !finder.running && !writer.running)
-            finder.running = true;
+        if (externals === "" || finder.running || writer.running)
+            return;
+        probing = externals;
+        finder.running = true;
     }
 
     // a monitor just plugged in doesn't answer at once
@@ -120,7 +133,7 @@ Singleton {
         onTriggered: {
             if (root.externals === "")
                 root.monitors = {};
-            else if (finder.running)
+            else if (finder.running || writer.running)
                 restart();
             else
                 root.refresh();
@@ -151,6 +164,7 @@ Singleton {
                     for (const name in next)
                         next[name].value = root.monitors[name]?.value ?? next[name].value;
                 root.monitors = next;
+                root.probed = root.probing;
             }
         }
     }
