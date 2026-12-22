@@ -211,12 +211,14 @@ Tile {
                     id: netR
                     anchors.verticalCenter: parent.verticalCenter
                     label: "NET"
-                    value: Network.wifiEnabled ? (Network.connected ? "" : "--") : "off"
-                    wide: Network.label
+                    value: Network.wired ? "wired" : Network.wifiEnabled ? (Network.connected ? "" : "--") : "off"
+                    wide: Network.netLabel
                     expanded: tile.kind === "tr"
-                    valueColor: Network.connected ? Theme.text : Theme.muted
+                    valueColor: Network.online ? Theme.text : Theme.muted
 
                     Row {
+                        visible: !Network.wired
+                        width: visible ? implicitWidth : 0
                         spacing: 2
 
                         Repeater {

@@ -1,11 +1,13 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import TheLine.Ui
 import qs.services
 
 // The status panel's Wi-Fi view (right-click on Wi-Fi): the radio, the networks around, connect or disconnect with a click.
-// A new secured network asks its password right under the list.
+// A new secured network asks its password right under the list; one with accounts (802.1X) is set up in Settings. The VPNs
+// NetworkManager knows are above them, on or off with a click.
 Item {
     id: wifi
 
@@ -26,6 +28,9 @@ Item {
     function activate(net) {
         if (net.active) {
             Network.disconnectFrom(net);
+        } else if (net.enterprise && !net.known) {
+            Quickshell.execDetached([Config.session("the-line-settings"), "network"]);
+            UiState.close();
         } else if (net.secure && !net.known) {
             asking = net;
             password.text = "";
@@ -54,7 +59,7 @@ Item {
     Text {
         visible: Network.networks.length === 0
         x: 4
-        y: head.height + 16
+        y: head.height + 16 + Network.vpns.length * 34
         textFormat: Text.PlainText
         text: Network.wifiEnabled ? "Looking for networks…" : "Wi-Fi is off"
         font.family: Theme.fontMono
@@ -70,6 +75,24 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: Network.networks
+
+        header: Column {
+            Repeater {
+                model: Network.vpns
+
+                DeviceRow {
+                    required property var modelData
+
+                    width: view.width
+                    name: modelData.name
+                    detail: "VPN"
+                    status: Network.busy === modelData.uuid ? "…" : modelData.active ? "on" : "off"
+                    statusColor: modelData.active ? Theme.accent : Theme.muted
+                    lit: modelData.active
+                    onClicked: Network.toggleVpn(modelData)
+                }
+            }
+        }
 
         delegate: DeviceRow {
             id: entry

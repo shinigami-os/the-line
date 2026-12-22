@@ -4,13 +4,16 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Wi-Fi state through NetworkManager's nmcli.
+// Wi-Fi, the cable and the VPNs, through NetworkManager's nmcli.
 Singleton {
     id: root
 
     property bool wifiEnabled: true
     property string ssid: ""
     property int signal: 0   // 0..100
+    property bool wired: false   // a cable carries the network: it goes before the Wi-Fi
+    property var vpns: []        // [{ name, uuid, active }]
+    readonly property bool vpnOn: vpns.some(v => v.active)
 
     // The networks around, for the status panel's Wi-Fi view: only kept while it is shown (`watching`).
     property var networks: []        // [{ ssid, signal, secure, active, known }], connected first, then saved, then strongest
@@ -21,6 +24,8 @@ Singleton {
 
     readonly property bool connected: wifiEnabled && ssid !== ""
     readonly property string label: !wifiEnabled ? "off" : (ssid !== "" ? ssid : "not connected")
+    readonly property bool online: wired || connected
+    readonly property string netLabel: (wired ? "wired" : label) + (vpnOn ? " · VPN" : "")
 
     function setWifi(on) {
         wifiEnabled = on;
@@ -33,6 +38,8 @@ Singleton {
             radio.running = true;
         if (!active.running)
             active.running = true;
+        if (!devices.running)
+            devices.running = true;
         if (watching)
             scan(false);
     }
@@ -73,6 +80,12 @@ Singleton {
             run(["nmcli", "--ask", "dev", "wifi", "connect", net.ssid], password);   // the password goes in on stdin, not onto a command line anyone can read
         else
             run(["nmcli", "dev", "wifi", "connect", net.ssid]);
+    }
+
+    function toggleVpn(vpn) {
+        error = "";
+        busy = vpn.uuid;
+        run(["nmcli", "con", vpn.active ? "down" : "up", "uuid", vpn.uuid]);
     }
 
     function disconnectFrom(net) {
@@ -134,7 +147,7 @@ Singleton {
                     const f = root.fields(line);
                     if (f.length < 4 || f[3] === "")
                         continue;
-                    const n = { ssid: f[3], signal: Number(f[1]) || 0, secure: f[2] !== "" && f[2] !== "--", active: f[0] === "*" };
+                    const n = { ssid: f[3], signal: Number(f[1]) || 0, secure: f[2] !== "" && f[2] !== "--", active: f[0] === "*", enterprise: f[2].includes("802.1X") };
                     const prev = best[n.ssid];
                     if (!prev || n.active || (!prev.active && n.signal > prev.signal))
                         best[n.ssid] = n;
@@ -160,6 +173,21 @@ Singleton {
         command: ["env", "LC_ALL=C", "nmcli", "radio", "wifi"]
         stdout: StdioCollector {
             onStreamFinished: root.wifiEnabled = text.trim() === "enabled"
+        }
+    }
+
+    Process {
+        id: devices
+        command: ["env", "LC_ALL=C", "sh", "-c", "nmcli -t -f TYPE,STATE dev; nmcli -t -f TYPE,ACTIVE,UUID,NAME con show"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.split("\n");
+                root.wired = lines.includes("ethernet:connected");
+                const next = lines.map(l => root.fields(l)).filter(f => f.length === 4 && (f[0] === "vpn" || f[0] === "wireguard"))
+                    .map(f => ({ name: f[3], uuid: f[2], active: f[1] === "yes" })).sort((a, b) => a.name.localeCompare(b.name));
+                if (JSON.stringify(next) !== JSON.stringify(root.vpns))
+                    root.vpns = next;
+            }
         }
     }
 

@@ -34,7 +34,7 @@ Singleton {
     // Row kinds drawn by their own component (in modules/settings).
     readonly property var customs: ({
         wallpaper: "WallpaperPicker.qml", workspaceApps: "WorkspaceRules.qml", floatingApps: "FloatingApps.qml",
-        wifiNetworks: "WifiNetworks.qml", btDevices: "BtDevices.qml", audioDevices: "AudioDevices.qml", audioStreams: "AudioStreams.qml",
+        wifiNetworks: "WifiNetworks.qml", vpns: "VpnList.qml", btDevices: "BtDevices.qml", audioDevices: "AudioDevices.qml", audioStreams: "AudioStreams.qml",
         text: "TextSetting.qml", timezone: "ZonePicker.qml", datetime: "DateTimeSetting.qml", faces: "FaceModels.qml",
         chargeLimit: "ChargeLimit.qml", appKeys: "AppKeys.qml", lineKeys: "LineKeys.qml", displayMap: "DisplayMap.qml",
         displayModes: "DisplayModes.qml", mirror: "MirrorChoice.qml", kbLayout: "LayoutPicker.qml", aboutCard: "AboutCard.qml",
@@ -239,7 +239,9 @@ Singleton {
         { section: "network", group: "Wi-Fi", source: "net", key: "wifiEnabled", kind: "toggle", label: "Wi-Fi",
           sub: "Wireless networking", keywords: "wireless radio airplane" },
         { section: "network", group: "Wi-Fi", source: "net", key: "networks", kind: "wifiNetworks", label: "Networks around",
-          sub: "Enter connects or disconnects · Delete forgets a saved one", keywords: "ssid connect password join forget scan" },
+          sub: "Enter connects or disconnects · Delete forgets a saved one", keywords: "ssid connect password join forget scan hidden enterprise 802.1x eduroam school work account" },
+        { section: "network", group: "VPN", source: "net", key: "vpns", kind: "vpns", label: "VPNs",
+          sub: "Enter turns one on or off · Delete removes it", keywords: "vpn wireguard tunnel private import" },
         { section: "network", group: "Wired", source: "net", key: "wired", kind: "info", label: "Ethernet",
           sub: "A network cable", keywords: "cable lan wired" },
         { section: "network", group: "This computer", source: "net", key: "address", kind: "info", label: "IP address",

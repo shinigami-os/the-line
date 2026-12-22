@@ -29,7 +29,7 @@ Column {
             Toggle {
                 width: (panel.width - 8) / 2
                 label: "Wi-Fi"
-                sub: Network.label
+                sub: Network.label + (Network.vpnOn ? " · VPN" : "")
                 on: Network.wifiEnabled
                 onClicked: Network.setWifi(!Network.wifiEnabled)
 

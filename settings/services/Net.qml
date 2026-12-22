@@ -5,18 +5,21 @@ import Quickshell
 import Quickshell.Io
 
 // Settings > Network, through NetworkManager's nmcli: the Wi-Fi radio, the networks around (scanned while the
-// section is open), the saved ones, the cable, this computer's address. Connecting to a new secured network takes
+// section is open), the saved ones, the cable, the VPNs, this computer's address. Connecting to a new secured network takes
 // its password from the app; a saved one connects with what NetworkManager keeps.
 Singleton {
     id: root
 
     property bool wifiEnabled: true
-    property var networks: []        // [{ ssid, signal, secure, active, known }], strongest first, connected on top
+    property var networks: []        // [{ ssid, signal, secure, enterprise, active, known }], strongest first, connected on top
     property var known: []           // saved Wi-Fi connection names
     property string wired: "—"       // the cable: "connected", "unplugged", ...
+    property var vpns: []            // [{ name, uuid, active }]
+    property var vpnFiles: []        // WireGuard files found in the home folder and Downloads
     property string address: "—"     // IPv4 on the local network
     property string publicAddress: "—"   // as the internet sees it: asked to api.ipify.org, only while the section is open
-    property string busy: ""         // the SSID being connected to
+    property string busy: ""         // the SSID (or the VPN's uuid) being connected to
+    property bool joiningHidden: false
     property string error: ""        // the last failure, said plainly
     property bool scanning: false    // true while the Network section is shown: scans every 12 s
 
@@ -71,6 +74,77 @@ Singleton {
             run(["nmcli", "dev", "wifi", "connect", net.ssid]);
     }
 
+    // A network that doesn't tell its name: it is only found by asking for it, at each connection too.
+    function connectHidden(ssid, password) {
+        joiningHidden = true;
+        const props = ["802-11-wireless.hidden", "yes"];
+        if (password !== "")
+            join(ssid, props.concat("wifi-sec.key-mgmt", "wpa-psk"), "802-11-wireless-security.psk", password);
+        else
+            join(ssid, props, "", "");
+    }
+
+    // A network with accounts (802.1X: a school, a company). With the server's domain, the password is only given to a server
+    // that proves it is that one.
+    function connectEnterprise(net, account) {
+        const props = ["wifi-sec.key-mgmt", "wpa-eap", "802-1x.eap", account.pap ? "ttls" : "peap",
+            "802-1x.phase2-auth", account.pap ? "pap" : "mschapv2", "802-1x.identity", account.user];
+        if (account.domain !== "")
+            props.push("802-1x.domain-suffix-match", account.domain, "802-1x.system-ca-certs", "yes");
+        join(net.ssid, props, "802-1x.password", account.password);
+    }
+
+    // A network whose profile is made here, not by "dev wifi connect". The password goes in on stdin, and a profile that doesn't
+    // connect is not kept.
+    function join(ssid, props, secretName, secret) {
+        error = "";
+        busy = ssid;
+        run(["sh", "-c", `
+            ssid=$1 secret=$2; shift 2
+            [ -z "$secret" ] || IFS= read -r pass
+            id=$(cat /proc/sys/kernel/random/uuid)
+            nmcli con add type wifi con-name "$ssid" ssid "$ssid" connection.uuid "$id" connection.autoconnect no "$@" > /dev/null || exit
+            [ -z "$secret" ] || printf 'set %s %s\nsave persistent\nquit\n' "$secret" "$pass" | nmcli con edit uuid "$id" > /dev/null 2>&1
+            if nmcli con up uuid "$id" > /dev/null; then
+                nmcli con mod uuid "$id" connection.autoconnect yes
+            else
+                rc=$?
+                nmcli con delete uuid "$id" > /dev/null
+                exit $rc
+            fi`, "sh", ssid, secretName, ...props], secret);
+    }
+
+    function toggleVpn(vpn) {
+        error = "";
+        busy = vpn.uuid;
+        run(["nmcli", "con", vpn.active ? "down" : "up", "uuid", vpn.uuid]);
+    }
+
+    function removeVpn(vpn) {
+        run(["nmcli", "con", "delete", "uuid", vpn.uuid]);
+    }
+
+    function findVpnFiles() {
+        if (!finder.running)
+            finder.running = true;
+    }
+
+    // The interface takes the file's name, 15 plain characters at most: a copy with such a name is what is imported, and the
+    // VPN then gets the file's own. NetworkManager would switch it on at once and at each start: it stays off until asked.
+    function importVpn(path) {
+        error = "";
+        run(["sh", "-c", `
+            name=$(basename "$1" .conf)
+            dir=$(mktemp -d "$XDG_RUNTIME_DIR/the-line-vpn.XXXXXX") || exit
+            trap 'rm -rf "$dir"' EXIT
+            short=$(printf %s "$name" | tr -cd 'A-Za-z0-9_-' | tail -c 15 | sed 's/^-*//')
+            cp "$1" "$dir/\${short:-wg}.conf" || exit
+            id=$(LC_ALL=C nmcli con import type wireguard file "$dir/\${short:-wg}.conf" | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' | head -n1)
+            [ -n "$id" ] || exit 1
+            nmcli con mod uuid "$id" connection.id "$name" connection.autoconnect no
+            nmcli con down uuid "$id" > /dev/null 2>&1 || true`, "sh", path]);
+    }
+
     function disconnect(net) {
         run(["nmcli", "con", "down", "id", net.ssid]);
     }
@@ -107,6 +181,7 @@ Singleton {
                 root.error = /secrets|password|802-1x|psk/i.test(msg) ? "Wrong password, or the network refused it" : msg;
             }
             root.busy = "";
+            root.joiningHidden = false;
             root.refresh(false);
         }
     }
@@ -121,9 +196,26 @@ Singleton {
 
     Process {
         id: saved
-        command: ["nmcli", "-t", "-f", "NAME,TYPE", "con", "show"]
+        command: ["env", "LC_ALL=C", "nmcli", "-t", "-f", "NAME,TYPE,UUID,ACTIVE", "con", "show"]
         stdout: StdioCollector {
-            onStreamFinished: root.known = text.split("\n").map(l => root.fields(l)).filter(f => f[1] === "802-11-wireless").map(f => f[0])
+            onStreamFinished: {
+                const all = text.split("\n").map(l => root.fields(l));
+                root.known = all.filter(f => f[1] === "802-11-wireless").map(f => f[0]);
+                const next = all.filter(f => f[1] === "vpn" || f[1] === "wireguard").map(f => ({ name: f[0], uuid: f[2], active: f[3] === "yes" }))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+                if (JSON.stringify(next) !== JSON.stringify(root.vpns))
+                    root.vpns = next;
+            }
+        }
+    }
+
+    Process {
+        id: finder
+        command: ["sh", "-c", `for d in "$HOME" "$HOME/Downloads" "$(xdg-user-dir DOWNLOAD 2> /dev/null)"; do
+                find "$d" -maxdepth 1 -type f -name '*.conf' -size -64k -exec grep -lE '^[[:space:]]*\\[Interface\\]' {} + 2> /dev/null
+            done | sort -u`]
+        stdout: StdioCollector {
+            onStreamFinished: root.vpnFiles = text.split("\n").filter(l => l !== "")
         }
     }
 
@@ -136,7 +228,7 @@ Singleton {
                     const f = root.fields(line);
                     if (f.length < 4 || f[3] === "")
                         continue;
-                    const n = { ssid: f[3], signal: Number(f[1]) || 0, secure: f[2] !== "" && f[2] !== "--", active: f[0] === "*" };
+                    const n = { ssid: f[3], signal: Number(f[1]) || 0, secure: f[2] !== "" && f[2] !== "--", enterprise: f[2].includes("802.1X"), active: f[0] === "*" };
                     const prev = best[n.ssid];
                     if (!prev || n.active || (!prev.active && n.signal > prev.signal))
                         best[n.ssid] = n;
@@ -169,8 +261,14 @@ Singleton {
     }
 
     // The public address: one HTTPS request to api.ipify.org when the Network section opens, then every 5 minutes
-    // while it stays open. Nothing is sent but the request itself.
-    onScanningChanged: if (scanning && !outside.running) outside.running = true
+    // while it stays open and when a VPN changes. Nothing is sent but the request itself.
+    onScanningChanged: askOutside()
+    onVpnsChanged: askOutside()   // a VPN on or off changes it
+
+    function askOutside() {
+        if (scanning && !outside.running)
+            outside.running = true;
+    }
 
     Process {
         id: outside
@@ -187,7 +285,7 @@ Singleton {
         running: root.scanning
         repeat: true
         interval: 300000
-        onTriggered: if (!outside.running) outside.running = true
+        onTriggered: root.askOutside()
     }
 
     Timer {
