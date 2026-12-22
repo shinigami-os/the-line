@@ -50,7 +50,9 @@ Singleton {
         }
         onExited: code => {
             root.asking = false;
-            if (code === 126 || code === 127)
+            if (code === 127 && workErr.text.includes("No such file"))
+                root.error = "The part that installs isn't here: reinstall The Line (from its sources: sudo ./install.sh)";
+            else if (code === 126 || code === 127)
                 root.error = "Not done: the password was cancelled or refused";
             else if (code !== 0)
                 root.error = workErr.text.trim().split("\n").pop() || "That didn't work";

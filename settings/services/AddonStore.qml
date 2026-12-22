@@ -122,7 +122,9 @@ Singleton {
             onRead: line => root.lines = root.lines.concat(line.replace(/\x1b\[[0-9;]*m/g, "").trim()).filter(l => l !== "").slice(-3)
         }
         onExited: code => {
-            if (code === 126 || code === 127)
+            if (code === 127 && root.lines.some(l => l.includes("No such file")))
+                root.error = "The part that does this isn't here: reinstall The Line (from its sources: sudo ./install.sh)";
+            else if (code === 126 || code === 127)
                 root.error = "Not done: the password was cancelled or refused";
             else if (code !== 0)
                 root.error = root.lines[root.lines.length - 1] ?? "That didn't work";

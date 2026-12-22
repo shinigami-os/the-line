@@ -139,7 +139,9 @@ Singleton {
         }
         onExited: code => {
             // 126/127: the password dialog was cancelled, or refused
-            if (code === 126 || code === 127)
+            if (code === 127 && helperErr.text.includes("No such file"))
+                root.error = "The part that does this isn't here: reinstall The Line (from its sources: sudo ./install.sh)";
+            else if (code === 126 || code === 127)
                 root.error = "Not changed: the password was cancelled or refused";
             else if (code !== 0)
                 root.error = helperErr.text.trim().split("\n").pop() || "That didn't work";
