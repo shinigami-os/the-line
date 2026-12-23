@@ -37,8 +37,39 @@ Item {
         width: parent.width - 56
         height: 40
 
+        // A page opened from another one: the way back for the mouse (Esc for the keyboard).
+        Item {
+            visible: !!page.sec.parent
+            x: -10
+            width: title.x + title.width + 16
+            height: 34
+
+            Text {
+                x: 10
+                y: title.baselineOffset - baselineOffset
+                text: "‹"
+                font.family: Theme.fontMono
+                font.pixelSize: 24
+                color: backHover.hovered ? Theme.accent : Theme.muted
+
+                Behavior on color {
+                    ColorAnimation { duration: Anim.hover }
+                }
+            }
+            HoverHandler {
+                id: backHover
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                onTapped: page.settingsView.guard(() => {
+                    page.settingsView.back();
+                    page.keySink.forceActiveFocus();
+                })
+            }
+        }
         Text {
             id: title
+            x: page.sec.parent ? 26 : 0
             textFormat: Text.PlainText
             text: page.sec.name
             font.family: Theme.fontUi
