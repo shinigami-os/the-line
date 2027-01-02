@@ -40,7 +40,7 @@ Singleton {
         displayModes: "DisplayModes.qml", mirror: "MirrorChoice.qml", kbLayout: "LayoutPicker.qml", aboutCard: "AboutCard.qml",
         disks: "DiskList.qml", homeUsage: "HomeUsage.qml", defaultApp: "DefaultApp.qml", mutedApps: "MutedApps.qml",
         iconTheme: "IconThemePicker.qml", audioTest: "AudioTest.qml", addonEntry: "AddonEntry.qml",
-        updates: "UpdatesEntry.qml", changelogEntry: "ChangelogEntry.qml", changelogRelease: "ChangelogRelease.qml"
+        updates: "UpdatesEntry.qml", changelogEntry: "ChangelogEntry.qml", addonCheck: "AddonCheck.qml", changelogRelease: "ChangelogRelease.qml"
     })
 
     function isCustom(setting) {
@@ -65,10 +65,10 @@ Singleton {
     }
 
     // Every row: The Line's own (`when` false: nothing here it could set), the Add-ons page's (one per known add-on, then
-    // the others found here), each add-on's page, and the changelogs' (one per tool under Updates, then its page: one per
+    // the ones of the list, then the others found here), each add-on's page, and the changelogs' (one per tool under Updates, then its page: one per
     // release).
-    readonly property var settings: own.filter(s => s.when !== false).concat(AddonStore.known.concat(AddonStore.others).map(a => ({
-        section: "addons", group: a.folder ? "Others found here" : "Add-ons", key: "addon-" + a.id, kind: "addonEntry", label: a.name, sub: a.about,
+    readonly property var settings: own.filter(s => s.when !== false).concat(AddonStore.known.concat(AddonStore.listed, AddonStore.others).map(a => ({
+        section: "addons", group: a.folder ? "Others found here" : a.author ? "Made by others" : "Add-ons", key: "addon-" + a.id, kind: "addonEntry", label: a.name, sub: a.about,
         keywords: "addon add-on install remove " + a.packages.join(" "), addon: a
     }))).concat(Addons.list.filter(m => m.settings).reduce((all, m) => all.concat((Addons.settingsOf(m.id)?.rows ?? []).map(r => Object.assign({
         section: "addon:" + m.id, source: "addon:" + m.id, keywords: "", sub: "", addonId: m.id
@@ -84,6 +84,9 @@ Singleton {
     }))), []))
 
     readonly property var own: [
+        { section: "addons", group: "New ones", key: "addonCheck", kind: "addonCheck", label: "Check for new add-ons",
+          sub: "Reads the list at github.com/shinigami-os/the-line-addons, where anyone can have theirs added", keywords: "addon add-on new find list community check" },
+
         { section: "storage", group: "Disks", key: "disks", kind: "disks", label: "Disks",
           sub: "Enter on a partition: its name, size, place, folder · Enter on free space: a new one",
           keywords: "disk drive partition space free usage ssd nvme usb resize move delete create format label mount fstab folder swap" },

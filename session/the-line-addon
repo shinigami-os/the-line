@@ -1,0 +1,75 @@
+#!/bin/sh
+# Settings > Add-ons: the add-ons other people make, from the list at github.com/shinigami-os/the-line-addons. Run as the user,
+# never as root: they go in the user's own folder (~/.local/share/the-line-addons/<id>).
+#   check          fetches the list (index.json) into ~/.cache/the-line/addons.json
+#   install ID     fetches that add-on at the commit the list links to, the one that was looked at, and no other
+#   remove ID      one installed from here (its folder holds .the-line-addons)
+# Add-ons made of Kira packages (Rinne) are flux's: see the-line-settings-helper.
+set -u
+umask 022
+
+list=https://raw.githubusercontent.com/shinigami-os/the-line-addons/main/index.json
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/the-line/addons.json
+folder=${XDG_DATA_HOME:-$HOME/.local/share}/the-line-addons
+mark=.the-line-addons
+
+die() {
+    echo "$*" >&2
+    exit 1
+}
+
+# entry KEY: of the add-on $id, from the list
+entry() {
+    jq -r --arg id "$id" --arg key "$1" '.addons[] | select(.id == $id) | .[$key] // empty' "$cache" 2>/dev/null
+}
+
+case "${1:-}" in
+check)
+    command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || die "curl and jq are needed for this"
+    mkdir -p "${cache%/*}"
+    new=$(mktemp "$cache.XXXXXX") || die "Couldn't write in ${cache%/*}"
+    trap 'rm -f "$new"' EXIT
+    curl -fsS --proto '=https' --max-time 20 --max-filesize 1000000 -o "$new" "$list" 2>/dev/null || die "The list of add-ons can't be reached"
+    jq -e '.format == 1 and (.addons | type == "array")' "$new" >/dev/null 2>&1 || die "The list of add-ons isn't one this version of The Line can read: update it first"
+    chmod 644 "$new"
+    mv -f "$new" "$cache"
+    ;;
+install | remove)
+    id=${2:-}
+    printf '%s' "$id" | grep -Eqx '[a-z0-9][a-z0-9-]{0,39}' || die "Not an add-on's name"
+    to=$folder/$id
+    if [ -e "$to" ] || [ -L "$to" ]; then
+        [ -f "$to/$mark" ] && [ ! -L "$to" ] || die "$to is a copy of your own: it is left alone"
+    fi
+    if [ "$1" = remove ]; then
+        [ -d "$to" ] || die "It isn't installed"
+        rm -rf "$to"
+        exit 0
+    fi
+    command -v git >/dev/null 2>&1 || die "git is needed for this"
+    repo=$(entry repo)
+    commit=$(entry commit)
+    path=$(entry path)
+    [ -n "$repo" ] || die "$id isn't in the list: check for new add-ons first"
+    printf '%s' "$repo" | grep -Eqx 'https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+' || die "Its address isn't one that can be fetched"
+    printf '%s' "$commit" | grep -Eqx '[0-9a-f]{40}|[0-9a-f]{64}' || die "The list doesn't say which version of it was looked at"
+    case "/${path:=.}/" in */../* | //*) die "Its folder isn't one" ;; esac
+    mkdir -p "$folder"
+    new=$(mktemp -d "$folder/.new-XXXXXX") || die "Couldn't write in $folder"
+    trap 'rm -rf "$new"' EXIT
+    # nothing of the user's git settings (hooks, filters, credentials) has a part in it
+    fetch() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https git -C "$new" "$@" >/dev/null 2>&1; }
+    fetch init && fetch fetch --depth 1 --no-tags "$repo" "$commit" || die "$repo can't be reached, or that version of it is gone"
+    fetch -c core.symlinks=false checkout --detach "$commit" || die "That version of it is gone from $repo"
+    from=$new
+    [ "$path" = . ] || from=$new/$path
+    jq -e --arg id "$id" '.id == $id and .api == 1 and (has("module") | not)' "$from/addon.json" >/dev/null 2>&1 ||
+        die "It can't be installed from here: it isn't plain QML"
+    rm -rf "$new/.git"
+    printf '%s %s\n' "$repo" "$commit" > "$from/$mark"
+    rm -rf "$to"
+    chmod 755 "$from"
+    mv "$from" "$to" || die "Couldn't write in $folder"
+    ;;
+*) die "usage: the-line-addon check|install ID|remove ID" ;;
+esac

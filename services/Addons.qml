@@ -8,7 +8,8 @@ import Quickshell.Services.UPower
 // Add-ons (api 1): packages that plug into The Line, which never depends on them. Each one is a folder
 // the-line-addons/<id>/ holding an addon.json manifest, in ~/.local/share (yours, first) or the system's data folders
 // (/usr/share). The manifest names a QML module and the type it gives each hook (with its `name`, `about` and, if it has
-// one, `version`, for Settings):
+// one, `version`, for Settings). Without a `module`, the types are the QML files beside the manifest (MyOverlay:
+// MyOverlay.qml), so that an add-on made only of QML needs no build and no package:
 //   shell      one object for the whole shell: its keys, its IPC, its launcher tools (`tools`)
 //   wallpaper  { component, label, thumbnail }: a wallpaper, "addon:<id>" in config.json, and its still form (the lock)
 //   overlay    one item per screen on the line's surface, over the wallpaper's preview and under the tiles (an
@@ -114,9 +115,10 @@ Singleton {
             return null;
         const key = id + "/" + name;
         if (!(key in components)) {
-            const c = Qt.createComponent(m.module, name, Component.PreferSynchronous);
+            const c = m.module !== undefined ? Qt.createComponent(m.module, name, Component.PreferSynchronous)
+                : Qt.createComponent("file://" + encodeURI(m.dir) + "/" + encodeURIComponent(name) + ".qml", Component.PreferSynchronous);
             if (c.status !== Component.Ready) {
-                console.warn("add-on " + id + ": " + m.module + " " + name + " does not load: " + c.errorString().trim());
+                console.warn("add-on " + id + ": " + (m.module ?? m.dir) + " " + name + " does not load: " + c.errorString().trim());
                 components[key] = null;
             } else {
                 components[key] = c;
@@ -229,7 +231,7 @@ Singleton {
                         continue;
                     try {
                         const m = JSON.parse(line.slice(tab + 1));
-                        if (m.api !== 1 || typeof m.id !== "string" || typeof m.module !== "string" || found.some(f => f.id === m.id))
+                        if (m.api !== 1 || typeof m.id !== "string" || (m.module !== undefined && typeof m.module !== "string") || found.some(f => f.id === m.id))
                             continue;
                         m.dir = line.slice(0, tab);
                         found.push(m);

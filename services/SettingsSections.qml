@@ -26,7 +26,7 @@ Singleton {
         { id: "apps", name: "Default apps", keywords: "browser file manager terminal open with mime", plan: "Browser, file manager, terminal, viewers" },
         { id: "signin", name: "Sign-in", keywords: "howdy face fingerprint login password", plan: "Howdy face models, fingerprints" },
         { id: "system", name: "System", keywords: "hostname name date time timezone clock specifications hardware kernel", plan: "Computer name, date and time, time zone, specifications" },
-        { id: "addons", name: "Add-ons", keywords: "addon add-on extension plugin install remove rinne kagemusha kokuin", plan: "Install, remove and set up The Line's add-ons" },
+        { id: "addons", name: "Add-ons", keywords: "addon add-on extension plugin install remove new community rinne kagemusha kokuin", plan: "Install, remove and set up The Line's add-ons" },
         { id: "line", name: "The Line", keywords: "shell bar line levels clipboard voice", plan: "Level steps, clipboard history, Kira's voice" },
         { id: "updates", name: "Updates", keywords: "update upgrade new version flux packages kernel base changelog what's new release notes", plan: "What there is to install, and what changed" },
         { id: "about", name: "About", keywords: "version credits author creator links github website", plan: "Version, what it runs on, who made it" }
