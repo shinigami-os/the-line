@@ -85,7 +85,8 @@ Singleton {
 
     readonly property var own: [
         { section: "storage", group: "Disks", key: "disks", kind: "disks", label: "Disks",
-          sub: "How full each mounted partition is", keywords: "disk drive partition space free usage ssd nvme usb" },
+          sub: "Enter on a partition: its name, size, place, folder · Enter on free space: a new one",
+          keywords: "disk drive partition space free usage ssd nvme usb resize move delete create format label mount fstab folder swap" },
         { section: "storage", group: "Your home", key: "homeUsage", kind: "homeUsage", label: "What fills your home",
           sub: "Enter measures · Enter on a folder opens it", keywords: "home folder size du space big files" },
 

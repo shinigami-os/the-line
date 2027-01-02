@@ -104,6 +104,20 @@ Item {
         color: Sys.busy !== "" ? Theme.accent : Theme.error
     }
 
+    // Storage: what is being done to a disk, or why it wasn't.
+    Text {
+        visible: page.sec.id === "storage" && text !== ""
+        x: 28
+        y: 60
+        width: parent.width - 56
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: Disks.busy !== "" ? Disks.busy : Disks.error !== "" ? Disks.error : Disks.note
+        font.family: Theme.fontMono
+        font.pixelSize: 11
+        color: Disks.busy !== "" ? Theme.accent : Disks.error !== "" ? Theme.error : Theme.muted
+    }
+
     // Add-ons: flux at work (its last line), or why it didn't; Kagemusha: why the decoy didn't come.
     Text {
         readonly property string busy: AddonStore.busy !== "" ? (AddonStore.doing === "install" ? "Installing " : "Removing ")

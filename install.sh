@@ -88,6 +88,7 @@ flameshot     screenshots with annotations
 wf-recorder   screen recording
 tesseract     text from a screenshot (OCR)
 python3-cv2    the QR code scanner (package py3-opencv)
+sfdisk        changing partitions in Settings > Storage (with partx, e2fsprogs, and btrfs-progs, ntfsprogs, exfatprogs, dosfstools for those kinds)
 yazi          the file manager in the terminal
 voxel         the graphical file manager (package kira-voxel on Kira, github.com/AxOS-project/Voxel elsewhere)
 howdy         face sign-in
@@ -339,6 +340,7 @@ install_files() {
     # and there twice: each name has its own polkit action (see the script)
     put 755 "$src/session/the-line-settings-helper" "$libexec/the-line-settings-helper"
     put 755 "$src/session/the-line-settings-helper" "$libexec/the-line-settings-admin"
+    put 755 "$src/session/the-line-storage" "$libexec/the-line-storage"
     put 644 "$src/session/the-line.desktop" "$share/wayland-sessions/the-line.desktop"
     put 644 "$src/session/the-line-settings.desktop" "$share/applications/the-line-settings.desktop"
     put 644 "$src/session/the-line-session.target" "$dest/usr/lib/systemd/user/the-line-session.target"

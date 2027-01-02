@@ -1,0 +1,699 @@
+#!/bin/sh
+# Settings > Storage: the disks, and what changes their partitions. Installed as /usr/libexec/the-line/the-line-storage.
+#   list     everything the page shows, no root needed (the format is above list())
+#   tools    the kinds of partition that can be made here, no root needed
+# and as root, through pkexec, which asks for the password every time (org.kira.the-line.storage):
+#   create DISK START SIZE KIND NAME    a partition in free space; KIND: ext4 btrfs ntfs exfat vfat swap
+#   delete PART START SIZE
+#   resize PART START SIZE NEWSIZE      its end moves
+#   move   PART START SIZE NEWSTART     it goes elsewhere in the free space around it, every byte copied
+#   name   PART START SIZE NAME
+#   assign PART START SIZE FOLDER|swap  an /etc/fstab line (there at every start), and mounted now
+#   unassign PART START SIZE
+# START and SIZE are in sectors of 512 bytes, as in /sys/class/block. They come back with every order: a partition that is not
+# exactly where the page saw it is left alone. What the system runs from is never deleted, moved or made smaller.
+set -u
+umask 022
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+
+keep=/var/lib/the-line-storage   # not /run: older Kira bases let everybody write there
+mib=2048
+
+die() {
+    echo "$*" >&2
+    exit 1
+}
+
+# What is being done, for the page (this one or the next one opened).
+say() {
+    echo "$*" > "$keep/state"
+    echo "step	$*" 2>/dev/null   # nobody reads it any more when Settings is closed
+}
+
+need() {
+    for t in "$@"; do
+        command -v "$t" >/dev/null 2>&1 || die "$t is missing: install the disk tools (on Kira: flux install kira-the-line)"
+    done
+}
+
+read_sys() {
+    cat "/sys/class/block/$1" 2>/dev/null
+}
+
+# udev PART KEY: what udev knows of it (readable by everybody, unlike the disk)
+udev() {
+    sed -n "s/^E:$2=//p" "/run/udev/data/b$(read_sys "$1/dev")" 2>/dev/null
+}
+
+# A mount's source as /proc/mounts writes it, for a partition or what is open on it (an encrypted volume, LVM).
+sources() {
+    echo "/dev/$1"
+    for h in "/sys/class/block/$1/holders"/*; do
+        [ -e "$h" ] || continue
+        h=${h##*/}
+        [ ! -r "/sys/class/block/$h/dm/name" ] || echo "/dev/mapper/$(read_sys "$h/dm/name")"
+        sources "$h"
+    done
+}
+
+# /proc/mounts and fstab write a space as \040
+plain() {
+    printf '%b' "$(printf '%s' "$1" | sed 's/\\\([0-7]\)/\\0\1/g')"
+}
+
+# Where it is mounted, one a line, first the one it was mounted on first. Spaces are \040, as in /proc/mounts.
+mounts() {
+    sources "$1" | while read -r src; do
+        awk -v s="$src" '$1 == s { print $2 }' /proc/mounts
+        awk -v s="$src" '$1 == s { print "swap" }' /proc/swaps
+    done
+}
+
+# fstab_lines PART: the numbers of the /etc/fstab lines about it, however they name it
+fstab_lines() {
+    awk -v dev="/dev/$1" -v uuid="$(udev "$1" ID_FS_UUID)" -v label="$(udev "$1" ID_FS_LABEL)" \
+        -v puuid="$(udev "$1" ID_PART_ENTRY_UUID)" -v plabel="$(udev "$1" ID_PART_ENTRY_NAME)" \
+        -v links="$(sed -n 's|^S:|/dev/|p' "/run/udev/data/b$(read_sys "$1/dev")" 2>/dev/null | tr '\n' ' ')" '
+        /^[ \t]*(#|$)/ { next }
+        {
+            spec = $1; gsub(/"/, "", spec); low = tolower(spec)
+            if (spec == dev || index(" " links, " " spec " ") || uuid != "" && low == "uuid=" tolower(uuid) ||
+                puuid != "" && low == "partuuid=" tolower(puuid) || label != "" && spec == "LABEL=" label ||
+                plabel != "" && spec == "PARTLABEL=" plabel)
+                print NR
+        }' /etc/fstab 2>/dev/null
+}
+
+# Its folder in /etc/fstab ("swap" for swap), nothing when it has no line.
+at_start() {
+    line=$(fstab_lines "$1" | head -n 1)
+    [ -z "$line" ] || awk -v n="$line" 'NR == n { print $3 == "swap" ? "swap" : $2 }' /etc/fstab
+}
+
+# A folder the system itself lives in: nothing else is put there, and what is there is not touched.
+system_folder() {
+    case "$1" in
+    /mnt/?* | /media/?* | /run/media/?* | /srv/?* | /home/?*/?*) return 1 ;;
+    /home | /home/* | /mnt | /media | /srv) return 0 ;;
+    esac
+    first=${1#/}
+    case "${first%%/*}" in
+    '' | bin | boot | dev | efi | etc | lib | lib32 | lib64 | nix | opt | proc | root | run | sbin | sys | tmp | usr | var) return 0 ;;
+    esac
+    return 1
+}
+
+# Why it can't be deleted, moved or made smaller; nothing when it can.
+held() {
+    for m in $(mounts "$1") $(at_start "$1"); do
+        case "$m" in
+        /) echo "the system is on it"; return ;;
+        swap) echo "it is the swap"; return ;;
+        esac
+        system_folder "$m" && { echo "the system uses it ($m)"; return; }
+    done
+    for h in "/sys/class/block/$1/holders"/*; do
+        [ ! -e "$h" ] || { echo "a volume on it is open (${h##*/})"; return; }
+    done
+}
+
+# Why a disk's table can't be changed here (its partitions can still be named and mounted); nothing when it can.
+fixed() {
+    table=$(udev "$1" ID_PART_TABLE_TYPE)
+    case "$table" in
+    gpt) ;;
+    dos)
+        for p in "/sys/class/block/$1/$1"*; do
+            case "$(udev "${p##*/}" ID_PART_ENTRY_TYPE)" in
+            0x5 | 0xf | 0x85) echo "an old kind of table, with logical partitions"; return ;;
+            esac
+        done
+        ;;
+    '') [ -z "$(udev "$1" ID_FS_TYPE)" ] || echo "one volume takes the whole disk, without partitions" ;;
+    *) echo "a kind of table that is not known here ($table)" ;;
+    esac
+    [ "$(read_sys "$1/ro")" != 1 ] || echo "it is read only"
+}
+
+# Tab-separated lines, sizes in sectors of 512 bytes, names encoded as udev does (\x20):
+#   busy  WHAT                       an order is being carried out
+#   disk  NAME SIZE END TABLE REMOVABLE FIXED MODEL        (END: where the last partition can stop)
+#   part  NAME START SIZE KIND LABEL PARTNAME PARTTYPE USED HELD ATSTART MOUNT      (USED in KiB, or -)
+list() {
+    if [ -e "$keep/lock" ] && ! flock -n "$keep/lock" true 2>/dev/null; then
+        printf 'busy\t%s\n' "$(cat "$keep/state" 2>/dev/null)"
+    fi
+    for d in /sys/block/*; do
+        d=${d##*/}
+        disk=$d
+        case "$d" in zram* | loop* | ram* | sr* | fd* | dm-* | md* | nbd*) continue ;; esac
+        [ "$(read_sys "$d/size")" != 0 ] || continue
+        unit=$(($(read_sys "$d/queue/logical_block_size") / 512))
+        printf 'disk\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$d" "$(read_sys "$d/size")" "$(end_of_disk)" "$(udev "$d" ID_PART_TABLE_TYPE)" \
+            "$(read_sys "$d/removable")" "$(fixed "$d" | head -n 1)" "$(read_sys "$d/device/model" | tr -s ' \t' ' ')"
+        for p in "/sys/class/block/$d/$d"*; do
+            p=${p##*/}
+            [ -r "/sys/class/block/$p/partition" ] || continue
+            m=$(mounts "$p" | head -n 1)
+            used=-
+            case "$m" in
+            /*) used=$(df -kP "$(plain "$m")" 2>/dev/null | awk 'NR == 2 { print $3 }') ;;
+            esac
+            printf 'part\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$p" "$(read_sys "$p/start")" "$(read_sys "$p/size")" \
+                "$(udev "$p" ID_FS_TYPE)" "$(udev "$p" ID_FS_LABEL_ENC)" "$(udev "$p" ID_PART_ENTRY_NAME)" \
+                "$(udev "$p" ID_PART_ENTRY_TYPE)" "${used:--}" "$(held "$p")" "$(at_start "$p")" "$m"
+        done
+    done
+}
+
+tools() {
+    have() { for t in "$@"; do command -v "$t" >/dev/null 2>&1 || return 1; done; }
+    have sfdisk partx blkid || return 0
+    ! have mkfs.ext4 || echo ext4
+    ! have mkfs.btrfs || echo btrfs
+    ! have mkntfs || echo ntfs
+    ! have mkfs.exfat || echo exfat
+    ! have mkfs.vfat || echo vfat
+    ! have mkswap || echo swap
+}
+
+number() {
+    case "$1" in '' | *[!0-9]* | ????????????????*) die "Not a number of sectors: $1" ;; esac
+}
+
+# pick_disk DISK: sets disk, table, unit (a sector of this disk, in sectors of 512 bytes)
+pick_disk() {
+    disk=$1
+    case "$disk" in '' | *[!a-z0-9]*) die "Not a disk" ;; esac
+    [ -b "/dev/$disk" ] && [ -d "/sys/block/$disk" ] || die "$disk isn't there any more"
+    table=$(blkid -p -o value -s PTTYPE "/dev/$disk" 2>/dev/null)
+    unit=$(($(read_sys "$disk/queue/logical_block_size") / 512))
+}
+
+# pick PART START SIZE: sets part, num, start, size, kind, disk, table, unit
+pick() {
+    part=$1
+    case "$part" in '' | *[!a-z0-9]*) die "Not a partition" ;; esac
+    number "$2"
+    number "$3"
+    [ -b "/dev/$part" ] && num=$(read_sys "$part/partition") && [ -n "$num" ] || die "$part isn't there any more"
+    start=$(read_sys "$part/start")
+    size=$(read_sys "$part/size")
+    [ "$start" = "$2" ] && [ "$size" = "$3" ] || die "$part has changed meanwhile: look again"
+    kind=$(blkid -p -o value -s TYPE "/dev/$part" 2>/dev/null)
+    parent=$(readlink -f "/sys/class/block/$part")
+    parent=${parent%/*}
+    pick_disk "${parent##*/}"
+}
+
+table_can_change() {
+    why=$(fixed "$disk" | head -n 1)
+    [ -z "$why" ] || die "This disk's partitions can't be changed here: $why"
+}
+
+free_to_change() {
+    why=$(held "$part")
+    [ -z "$why" ] || die "$part stays as it is: $why"
+}
+
+# The table as it was, to put back by hand: sfdisk /dev/DISK < FILE
+backup() {
+    sfdisk -d "/dev/$disk" > "$keep/$disk-$(date +%Y%m%d-%H%M%S).sfdisk" 2>/dev/null
+    ls -1t "$keep"/*.sfdisk 2>/dev/null | tail -n +21 | while read -r old; do rm -f "$old"; done
+}
+
+# sfdisk never asks the kernel to read the whole table again (refused while the system runs from that disk): partx tells it
+# what changed, one partition at a time.
+change_table() {
+    sfdisk --no-reread --no-tell-kernel "$@" 2>&1
+}
+
+# Again when it is refused: udev may be looking into the partition at that very moment. partx -u leaves the ones that are gone:
+# tell_kernel gone deletes $num itself.
+tell_kernel() {
+    for try in 1 2 3 4 5 6; do
+        if [ "${1:-}" = gone ] && [ -e "/sys/class/block/$part" ]; then
+            partx -d --nr "$num" "/dev/$disk" >/dev/null 2>&1
+        else
+            partx -u "/dev/$disk" >/dev/null 2>&1
+        fi && break
+        udevadm settle --timeout=5 2>/dev/null
+        sleep 0.5
+    done
+    udevadm trigger --action=change --subsystem-match=block --sysname-match="$disk*" 2>/dev/null
+    udevadm settle --timeout=10 2>/dev/null
+}
+
+# at PART START SIZE: does the kernel have it there?
+at() {
+    [ "$(read_sys "$1/start")" = "$2" ] && [ "$(read_sys "$1/size")" = "$3" ]
+}
+
+flush() {
+    sync
+    blockdev --flushbufs "/dev/$part" && blockdev --flushbufs "/dev/$disk"
+}
+
+last_line() {
+    printf '%s\n' "$1" | grep -v '^ *$' | tail -n 1
+}
+
+# The first sector after the free space that follows SECTOR, and the first one of the free space before it.
+next_start() {
+    {
+        for p in "/sys/class/block/$disk/$disk"*; do read_sys "${p##*/}/start"; done
+        end_of_disk
+    } | awk -v s="$1" '$1 >= s && (n == "" || $1 < n) { n = $1 } END { print n }'
+}
+previous_end() {
+    {
+        echo $mib
+        for p in "/sys/class/block/$disk/$disk"*; do
+            [ ! -r "$p/start" ] || echo $(($(read_sys "${p##*/}/start") + $(read_sys "${p##*/}/size")))
+        done
+    } | awk -v s="$1" '$1 <= s && $1 > n { n = $1 } END { print n + 0 }'
+}
+# GPT keeps its second copy in the last 33 sectors
+end_of_disk() {
+    echo $((($(read_sys "$disk/size") - 34 * unit) / mib * mib))
+}
+
+# Unmounts it everywhere, or says what still uses it.
+release() {
+    was=$(mounts "$part")
+    for m in $was; do
+        m=$(plain "$m")
+        umount "$m" 2>/dev/null && continue
+        who=$(for pid in $(fuser -m "$m" 2>/dev/null); do cat "/proc/${pid%%[!0-9]*}/comm" 2>/dev/null; done | sort -u | head -n 4 | paste -s -d , - | sed 's/,/, /g')
+        die "$part is in use${who:+ by $who}: close that first"
+    done
+}
+
+# Mounted again when it is there at every start; a stick is left to what opens it by itself.
+restore() {
+    m=$(plain "$(at_start "$part")")
+    case "$m" in /*) mount "$m" 2>/dev/null || echo "note	It isn't mounted again on $m: it will be at the next start" ;; esac
+}
+
+# check [WHAT HAPPENED ALREADY]
+check() {
+    case "$kind" in
+    ext[234])
+        need e2fsck
+        say "Checking $part"
+        out=$(e2fsck -f -p "/dev/$part" 2>&1)
+        [ $? -lt 4 ] || die "$part has errors that need a decision (${1:-nothing was changed}): run 'sudo e2fsck -f /dev/$part'"
+        ;;
+    esac
+}
+
+# at_mount COMMAND...: runs it with MNT in its arguments standing for where the volume is (btrfs is changed while mounted)
+at_mount() {
+    where=$(plain "$(mounts "$part" | head -n 1)")
+    mine=
+    if [ -z "$where" ]; then
+        where=$keep/mnt
+        mine=1
+        mkdir -p -m 700 "$where"
+        mount -t "$kind" "/dev/$part" "$where" 2>/dev/null || { echo "it can't be mounted"; return 1; }
+    fi
+    for a in "$@"; do
+        shift
+        [ "$a" = MNT ] && a=$where
+        set -- "$@" "$a"
+    done
+    "$@" 2>&1
+    code=$?
+    [ -z "$mine" ] || umount "$where"
+    return $code
+}
+
+# fit SECTORS: what is in the partition takes that much room. Prints why it can't.
+fit() {
+    case "$kind" in
+    ext[234]) resize2fs "/dev/$part" "$1s" 2>&1 ;;
+    btrfs) at_mount btrfs filesystem resize "$(($1 * 512))" MNT ;;
+    ntfs)
+        ntfsresize -P -n -s "$(($1 * 512))" "/dev/$part" 2>&1 && echo y | ntfsresize -P -s "$(($1 * 512))" "/dev/$part" 2>&1
+        ;;
+    esac
+}
+
+not_fitting() {
+    case "$1" in
+    *"scheduled for check"* | *"chkdsk"* | *ibernat* | *"unclean"*)
+        die "Windows has to check it first: start Windows, then restart it from there. Nothing was changed" ;;
+    *"smaller than minimum"* | *"Invalid argument"* | *"No space left"* | *"bigger than the device"* | *"not enough"* | *"less than"*)
+        die "What is on it doesn't fit in that size. Nothing was changed" ;;
+    esac
+    die "Its size can't be changed: $(last_line "$1"). Nothing was changed"
+}
+
+resize() {
+    table_can_change
+    number "$1"
+    new=$(($1 / mib * mib))
+    [ "$new" -ge $((8 * mib)) ] || die "Too small"
+    [ "$new" != "$size" ] || die "That is its size already"
+    case "$kind" in
+    ext[234]) need e2fsck resize2fs ;;
+    btrfs) need btrfs ;;
+    ntfs) need ntfsresize ;;
+    swap) need mkswap ;;
+    '') ;;
+    *) die "The size of $kind can't be changed" ;;
+    esac
+    if [ "$new" -lt "$size" ]; then
+        free_to_change
+    else
+        [ $((start + new)) -le "$(next_start $((start + size)))" ] || die "There isn't that much free space after it"
+        # the system's own can grow while it runs, where the kind allows it
+        why=$(held "$part")
+        case "$kind:$why" in
+        ext[234]:"the system"* | btrfs:"the system"* | *:) ;;
+        *) free_to_change ;;
+        esac
+    fi
+    live=
+    [ "$new" -gt "$size" ] && [ -n "$(mounts "$part")" ] && case "$kind" in ext[234] | btrfs) live=1 ;; esac
+    if [ -z "$live" ]; then
+        release
+        check
+    fi
+    backup
+    if [ "$new" -lt "$size" ]; then
+        say "Making room in $part"
+        [ "$kind" = swap ] || out=$(fit "$new") || { restore; not_fitting "$out"; }
+    fi
+    say "Changing the size of $part"
+    if ! out=$(echo ",$((new / unit))" | change_table -N "$num" "/dev/$disk"); then
+        [ "$new" -gt "$size" ] || [ "$kind" = swap ] || fit "$size" >/dev/null
+        restore
+        die "The table wasn't written: $(last_line "$out")"
+    fi
+    tell_kernel
+    at "$part" "$start" "$new" || die "The new size is written, but the system still sees the old one: restart before anything else"
+    if [ "$kind" = swap ]; then
+        mkswap -U "$(blkid -p -o value -s UUID "/dev/$part")" -L "$(blkid -p -o value -s LABEL "/dev/$part")" "/dev/$part" >/dev/null 2>&1 ||
+            die "The swap couldn't be written again"
+    elif [ "$new" -gt "$size" ]; then
+        say "Using the new space"
+        out=$(fit "$new") || { restore; die "The partition is bigger, what is on it isn't yet: $(last_line "$out")"; }
+    fi
+    [ -n "$live" ] || restore
+}
+
+move() {
+    table_can_change
+    number "$1"
+    new=$(($1 / mib * mib))
+    [ "$new" != "$start" ] || die "It is there already"
+    free_to_change
+    first=$(previous_end "$start")
+    last=$(next_start $((start + size)))
+    [ "$new" -ge "$first" ] && [ $((new + size)) -le "$last" ] || die "The free space around it isn't there"
+    release
+    check
+    backup
+    say "Moving $part"
+    # sfdisk reads the whole disk's device, and the kernel keeps a cache of its own for it, apart from the partition's: what
+    # it holds from before would be copied in place of the files
+    flush || die "The disk's cache couldn't be emptied, nothing was changed"
+    # sfdisk writes the table, then copies, from the right end when the two places overlap
+    echo "$((new / unit))" > "$keep/order"
+    sfdisk --no-reread --no-tell-kernel -N "$num" --move-data "/dev/$disk" < "$keep/order" > "$keep/move" 2>&1 &
+    pid=$!
+    while kill -0 $pid 2>/dev/null; do
+        sleep 1
+        done_bytes=$(awk '/^write_bytes/ { print $2 }' "/proc/$pid/io" 2>/dev/null)
+        [ -z "$done_bytes" ] || say "Moving $part  $((done_bytes / 512 * 100 / size)) %"
+    done
+    wait $pid
+    code=$?
+    flush
+    tell_kernel
+    [ $code = 0 ] || die "The copy stopped: $(last_line "$(cat "$keep/move")"). Don't use $part; the table from before is in $keep"
+    at "$part" "$new" "$size" || die "It has moved, but the system still sees it where it was: restart before anything else"
+    check "It has moved"
+    restore
+}
+
+capitals() {
+    printf '%s' "$1" | tr a-z A-Z
+}
+
+name_fits() {
+    case "$1" in
+    *[[:cntrl:]]* | *[\"\'\\\`\$,/]* | -* | ' '* | *' ') die "A name without quotes, commas, slashes or \$, and no space at its ends" ;;
+    esac
+    case "$2" in
+    ext[234] | swap) most=16 ;;
+    vfat | exfat) most=11 ;;
+    *) most=32 ;;
+    esac
+    [ "$(printf '%s' "$1" | wc -c)" -le $most ] || die "$most characters at most for this kind"
+    case "$2:$1" in vfat:*[!\ -~]*) die "Plain letters only for this kind" ;; esac
+}
+
+name() {
+    name_fits "$1" "$kind"
+    [ "$kind" != vfat ] || set -- "$(capitals "$1")"
+    old=$(udev "$part" ID_FS_LABEL)
+    oldpart=$(udev "$part" ID_PART_ENTRY_NAME)
+    for f in /etc/fstab /proc/cmdline; do
+        for l in "LABEL=$old" "PARTLABEL=$oldpart"; do
+            case "$l" in *=) continue ;; esac
+            ! tr ' \t' '\n\n' < "$f" | sed 's/^root=//' | grep -qxF "$l" || die "$f finds it by its name ($l): it keeps it"
+        done
+    done
+    case "$kind" in
+    ntfs | exfat | vfat | swap)
+        [ -z "$(held "$part")" ] || free_to_change
+        release
+        ;;
+    esac
+    say "Naming $part"
+    case "$kind" in
+    ext[234]) need e2label; out=$(e2label "/dev/$part" "$1" 2>&1) ;;
+    btrfs)
+        need btrfs
+        where=$(plain "$(mounts "$part" | head -n 1)")
+        out=$(btrfs filesystem label "${where:-/dev/$part}" "$1" 2>&1)
+        ;;
+    ntfs) need ntfslabel; out=$(ntfslabel "/dev/$part" "$1" 2>&1) ;;
+    exfat) need exfatlabel; out=$(exfatlabel "/dev/$part" "$1" 2>&1) ;;
+    vfat) need fatlabel; if [ -n "$1" ]; then out=$(fatlabel "/dev/$part" "$1" 2>&1); else out=$(fatlabel -r "/dev/$part" 2>&1); fi ;;
+    swap) need swaplabel; out=$(swaplabel -L "$1" "/dev/$part" 2>&1) ;;
+    *) true ;;
+    esac || { restore; die "It keeps its name: $(last_line "$out")"; }
+    [ "$table" != gpt ] || change_table --part-label "/dev/$disk" "$num" "$1" >/dev/null
+    tell_kernel
+    restore
+}
+
+delete() {
+    table_can_change
+    free_to_change
+    release
+    backup
+    [ -z "$(fstab_lines "$part")" ] || fstab_without "$part" | write_fstab
+    say "Deleting $part"
+    out=$(change_table --delete "/dev/$disk" "$num") || die "The table wasn't written: $(last_line "$out")"
+    tell_kernel gone
+    [ ! -e "/sys/class/block/$part" ] || die "It is deleted, but the system still sees it: restart before anything else"
+}
+
+# make KIND NAME: what is in a new partition, and it belongs to who asked
+make_volume() {
+    case "$1" in
+    ext4) mkfs.ext4 -q -F -m 1 -L "$2" -E "root_owner=$uid:$gid" "/dev/$part" 2>&1 ;;
+    btrfs) mkfs.btrfs -q -f -L "$2" "/dev/$part" 2>&1 && kind=btrfs && at_mount chown "$uid:$gid" MNT ;;
+    ntfs) mkntfs -q -Q -F -L "$2" "/dev/$part" 2>&1 ;;
+    exfat) mkfs.exfat -q -L "$2" "/dev/$part" 2>&1 ;;
+    vfat) if [ -n "$2" ]; then mkfs.vfat -F 32 -n "$(capitals "$2")" "/dev/$part" 2>&1; else mkfs.vfat -F 32 "/dev/$part" 2>&1; fi ;;
+    swap) mkswap -L "$2" "/dev/$part" 2>&1 ;;
+    esac
+}
+
+create() {
+    table_can_change
+    number "$1"
+    number "$2"
+    want=$3
+    tools | grep -qxF "$want" || die "$want can't be made here: its tools are missing"
+    name_fits "$4" "$want"
+    new=$((($1 + mib - 1) / mib * mib))
+    end=$((($1 + $2) / mib * mib))
+    [ "$new" -ge $mib ] && [ "$end" -le "$(read_sys "$disk/size")" ] || die "That isn't on the disk"
+    [ "$end" -le "$(end_of_disk)" ] || end=$(end_of_disk)
+    case "$want" in btrfs) least=128 ;; vfat) least=40 ;; *) least=16 ;; esac
+    [ $((end - new)) -ge $((least * mib)) ] || die "Too small: $least MiB at least for $want"
+    [ "$(previous_end "$new")" -le "$new" ] && [ "$(next_start "$new")" -ge "$end" ] || die "That space isn't free any more"
+    for p in "/sys/class/block/$disk/$disk"*; do
+        [ ! -r "$p/start" ] || [ "$(read_sys "${p##*/}/start")" -ge "$end" ] ||
+            [ $(($(read_sys "${p##*/}/start") + $(read_sys "${p##*/}/size"))) -le "$new" ] || die "That space isn't free any more"
+    done
+    if [ -z "$table" ]; then
+        [ -z "$(blkid -p "/dev/$disk" 2>/dev/null)" ] || die "There is something on this disk that isn't known here"
+        say "Writing a partition table on $disk"
+        out=$(echo 'label: gpt' | change_table "/dev/$disk") || die "The table wasn't written: $(last_line "$out")"
+        table=gpt
+    fi
+    if [ "$table" = dos ] && [ "$(cat "/sys/class/block/$disk/$disk"*/partition | wc -l)" -ge 4 ]; then
+        die "This disk has an old kind of table: four partitions at most"
+    fi
+    backup
+    if [ "$table" = gpt ]; then
+        case "$want" in
+        ext4 | btrfs) type=0FC63DAF-8483-4772-8E79-3D69D8477DE4 ;;
+        swap) type=0657FD6D-A4AB-43C4-84E5-0933C84B4F4F ;;
+        *) type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 ;;
+        esac
+        fields="type=$type${4:+, name=\"$4\"}"
+    else
+        case "$want" in ext4 | btrfs) type=83 ;; swap) type=82 ;; vfat) type=c ;; *) type=7 ;; esac
+        fields="type=$type"
+    fi
+    say "Making the partition"
+    out=$(echo "start=$((new / unit)), size=$(((end - new) / unit)), $fields" |
+        change_table --append --wipe-partitions always "/dev/$disk") || die "The table wasn't written: $(last_line "$out")"
+    tell_kernel
+    part=
+    for p in "/sys/class/block/$disk/$disk"*; do
+        at "${p##*/}" "$new" $((end - new)) && part=${p##*/}
+    done
+    [ -n "$part" ] && [ -b "/dev/$part" ] || die "It is written, but the system doesn't see it yet: restart before anything else"
+    num=$(read_sys "$part/partition")
+    say "Preparing it as $want"
+    if ! out=$(make_volume "$want" "$4"); then
+        change_table --delete "/dev/$disk" "$num" >/dev/null
+        tell_kernel gone
+        die "$want couldn't be made there: $(last_line "$out")"
+    fi
+    tell_kernel
+    echo "made	$part"
+}
+
+fstab_without() {
+    awk -v skip=" $(fstab_lines "$1" | tr '\n' ' ')" 'index(skip, " " NR " ") == 0' /etc/fstab
+}
+
+# What is on stdin becomes /etc/fstab in one step; the one from before stays as /etc/fstab.the-line.
+write_fstab() {
+    tmp=$(mktemp /etc/fstab.XXXXXX) || return 1
+    if cat > "$tmp" && chmod 644 "$tmp" && cp -p /etc/fstab /etc/fstab.the-line && mv -f "$tmp" /etc/fstab; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+assign() {
+    uuid=$(blkid -p -o value -s UUID "/dev/$part" 2>/dev/null)
+    [ -n "$uuid" ] || die "There is nothing on it that can be mounted"
+    free_to_change
+    where=$1
+    pass=0
+    options=defaults,nosuid,nodev,noatime,nofail
+    case "$kind" in
+    swap) [ "$where" = swap ] || die "It is swap: it has no folder" ;;
+    ext[234]) pass=2 ;;
+    btrfs | xfs | f2fs) ;;
+    ntfs) kind=ntfs3; options=$options,uid=$uid,gid=$gid,umask=022 ;;
+    vfat | exfat) options=$options,uid=$uid,gid=$gid,umask=022 ;;
+    *) die "$kind can't be mounted from here" ;;
+    esac
+    if [ "$kind" = swap ]; then
+        { fstab_without "$part"; echo "UUID=$uuid  none  swap  sw,nofail  0 0"; } | write_fstab || die "/etc/fstab couldn't be written"
+        swapon "/dev/$part" 2>/dev/null || { mv -f /etc/fstab.the-line /etc/fstab; die "It couldn't be used as swap"; }
+        tell_kernel
+        return
+    fi
+    case "$where" in
+    /*) ;;
+    *) die "A folder from the root, like /mnt/games" ;;
+    esac
+    case "$where" in
+    *[!A-Za-z0-9._/-]* | *//* | */ | */. | */.. | */./* | */../*) die "A folder with letters, digits, - _ and . only, like /mnt/games" ;;
+    esac
+    ! system_folder "$where" || die "$where is the system's: take a folder in /mnt, or in your home"
+    case "$where" in
+    /home/*) home=$(getent passwd "$uid" 2>/dev/null | cut -d: -f6); [ -n "$home" ] || home=$(awk -F: -v u="$uid" '$3 == u { print $6; exit }' /etc/passwd)
+        case "$where" in "$home"/*) ;; *) die "$where isn't in your home" ;; esac ;;
+    esac
+    fstab_without "$part" | awk -v w="$where" '!/^[ \t]*#/ && $2 == w { found = 1 } END { exit !found }' && die "$where is another partition's, in /etc/fstab"
+    release
+    awk -v w="$where" '$2 == w { found = 1 } END { exit !found }' /proc/mounts && die "Something is mounted on $where already"
+    # a link on the way would put the partition, or the folder made for it, somewhere else
+    above=$where
+    while [ ! -e "$above" ] && [ ! -L "$above" ]; do above=${above%/*}; above=${above:-/}; done
+    [ -d "$above" ] && [ "$(realpath "$above")" = "$above" ] || die "$above isn't a plain folder"
+    new_folder=
+    if [ ! -e "$where" ]; then
+        mkdir -p "$where" || die "$where couldn't be made"
+        new_folder=1
+        [ "$(realpath "$where")" = "$where" ] || die "$where isn't a plain folder"
+        case "$where" in /home/*) chown "$uid:$gid" "$where" ;; esac
+    fi
+    [ -z "$(ls -A "$where")" ] || die "$where isn't empty: its files would be hidden"
+    say "Mounting $part on $where"
+    { fstab_without "$part"; echo "UUID=$uuid  $where  $kind  $options  0 $pass"; } | write_fstab || die "/etc/fstab couldn't be written"
+    if ! out=$(mount "$where" 2>&1); then
+        mv -f /etc/fstab.the-line /etc/fstab
+        [ -z "$new_folder" ] || rmdir "$where"
+        die "It can't be mounted: $(printf '%s\n' "$out" | head -n 1). Nothing was changed"
+    fi
+    # an empty one that is still root's: who asked can write in it. What has files keeps its owners
+    case "$kind" in
+    ext[234] | btrfs | xfs | f2fs)
+        [ -n "$(ls -A "$where" | grep -vx 'lost+found')" ] || [ "$(stat -c %u "$where")" != 0 ] || chown "$uid:$gid" "$where"
+        ;;
+    esac
+    tell_kernel
+}
+
+unassign() {
+    why=$(held "$part")
+    case "$why" in '' | "it is the swap") ;; *) free_to_change ;; esac
+    [ -n "$(fstab_lines "$part")" ] || die "It has no line in /etc/fstab"
+    say "Letting go of $part"
+    fstab_without "$part" | write_fstab || die "/etc/fstab couldn't be written"
+    case "$kind" in
+    swap) swapoff "/dev/$part" 2>/dev/null || ! grep -q "^/dev/$part " /proc/swaps || echo "note	It is still in use until the next start" ;;
+    *)
+        for m in $(mounts "$part"); do
+            umount "$(plain "$m")" 2>/dev/null || echo "note	It is in use: it stays there until the next start"
+        done
+        ;;
+    esac
+    tell_kernel
+}
+
+case "${1:-}" in
+list | tools) "$1"; exit 0 ;;
+create | delete | resize | move | name | assign | unassign) ;;
+*) die "usage: the-line-storage list|tools|create|delete|resize|move|name|assign|unassign ..." ;;
+esac
+
+[ "$(id -u)" = 0 ] || die "This needs root"
+uid=${PKEXEC_UID:-0}
+number "$uid"
+gid=$(awk -F: -v u="$uid" '$3 == u { print $4; exit }' /etc/passwd)
+gid=${gid:-$uid}
+need sfdisk partx blkid blockdev flock udevadm
+mkdir -p "$keep"
+exec 9> "$keep/lock"
+flock -n 9 || die "Another change is being made"
+trap '' PIPE HUP INT TERM   # Settings closed in the middle: this goes on to its end
+verb=$1
+shift
+if [ "$verb" = create ]; then
+    pick_disk "${1:-}"
+    shift
+    create "${1:-}" "${2:-}" "${3:-}" "${4:-}"
+else
+    pick "${1:-}" "${2:-}" "${3:-}"
+    shift 3
+    "$verb" "${1:-}"
+fi 9>&-

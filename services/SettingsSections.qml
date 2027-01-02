@@ -22,7 +22,7 @@ Singleton {
         { id: "power", name: "Power & idle", keywords: "idle dim lock suspend sleep battery charge power button", plan: "Dim, lock and suspend times, power button, battery charge limit" },
         { id: "notifications", name: "Notifications", keywords: "dnd do not disturb toast", plan: "Do not disturb schedule, muted apps" },
         { id: "nightlight", name: "Night light", keywords: "blue light warm temperature evening", plan: "Temperature and schedule" },
-        { id: "storage", name: "Storage", keywords: "disk drive space partition usage", plan: "Disks, partitions, what fills your home" },
+        { id: "storage", name: "Storage", keywords: "disk drive space partition usage mount fstab", plan: "Disks and their partitions, what fills your home" },
         { id: "apps", name: "Default apps", keywords: "browser file manager terminal open with mime", plan: "Browser, file manager, terminal, viewers" },
         { id: "signin", name: "Sign-in", keywords: "howdy face fingerprint login password", plan: "Howdy face models, fingerprints" },
         { id: "system", name: "System", keywords: "hostname name date time timezone clock specifications hardware kernel", plan: "Computer name, date and time, time zone, specifications" },
